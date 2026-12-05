@@ -10,6 +10,14 @@ import { getPost, formatDate } from "../posts";
 import Seo from "../components/Seo";
 import "./BlogPost.css";
 
+// Subtitles are plain text, except that `backtick` spans render as inline code.
+// Unbalanced backticks leave the text untouched.
+function withInlineCode(text) {
+    const parts = text.split("`");
+    if (parts.length % 2 === 0) return text;
+    return parts.map((part, i) => (i % 2 ? <code key={i}>{part}</code> : part));
+}
+
 export default function BlogPost() {
     const { slug } = useParams();
     const post = getPost(slug);
@@ -30,7 +38,7 @@ export default function BlogPost() {
     }
 
     return (
-        <article className="blog-post">
+        <article className="blog-post" data-post={post.slug}>
             {/* undefined, not "", so a post with neither falls back to the site description */}
             <Seo title={post.title} description={post.description || post.subtitle || undefined} />
             <Link to="/blog" className="back-link">
@@ -39,7 +47,7 @@ export default function BlogPost() {
             <header className="post-header">
                 <h1>{post.title}</h1>
                 {(post.subtitle || post.description) && (
-                    <p className="post-subtitle">{post.subtitle || post.description}</p>
+                    <p className="post-subtitle">{withInlineCode(post.subtitle || post.description)}</p>
                 )}
                 <p className="post-byline">Naowal Rahman · {formatDate(post.date)}</p>
             </header>
