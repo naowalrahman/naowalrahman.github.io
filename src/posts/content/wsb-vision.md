@@ -1,5 +1,5 @@
 ---
-date: 2026-11-28
+date: 2026-12-04
 draft: false
 title: "Programming Vision in Weight Space"
 subtitle: "Did someone run `chmod 444`?"
