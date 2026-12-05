@@ -1,6 +1,6 @@
 {
-  "_client-DgfrO6wz.js": {
-    "file": "assets/client-DgfrO6wz.js",
+  "_client-DA-hAJhu.js": {
+    "file": "assets/client-DA-hAJhu.js",
     "name": "client",
     "isDynamicEntry": true,
     "imports": [
@@ -8,13 +8,13 @@
     ]
   },
   "index.html": {
-    "file": "assets/app-Cvx6HsPi.js",
+    "file": "assets/app-CNPecwkQ.js",
     "name": "app",
     "src": "index.html",
     "isEntry": true,
     "dynamicImports": [
-      "_client-DgfrO6wz.js",
-      "_client-DgfrO6wz.js",
+      "_client-DA-hAJhu.js",
+      "_client-DA-hAJhu.js",
       "src/pages/BlogPost.jsx"
     ],
     "css": [
@@ -605,7 +605,7 @@
     "src": "node_modules/katex/dist/fonts/KaTeX_Typewriter-Regular.woff2"
   },
   "src/pages/BlogPost.jsx": {
-    "file": "assets/BlogPost-ByNxguFf.js",
+    "file": "assets/BlogPost-COIjQjo9.js",
     "name": "BlogPost",
     "src": "src/pages/BlogPost.jsx",
     "isDynamicEntry": true,
