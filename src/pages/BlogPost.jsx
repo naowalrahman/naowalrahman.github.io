@@ -55,6 +55,7 @@ export default function BlogPost() {
                 <ReactMarkdown
                     remarkPlugins={[remarkGfm, remarkMath]}
                     rehypePlugins={[rehypeSlug, rehypeKatex, rehypeHighlight]}
+                    skipHtml
                 >
                     {post.body}
                 </ReactMarkdown>
