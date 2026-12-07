@@ -1,0 +1,49 @@
+---
+import "katex/dist/katex.min.css";
+import "../../styles/post.css";
+import type { GetStaticPaths, InferGetStaticPropsType } from "astro";
+import { render } from "astro:content";
+import SiteLayout from "../../layouts/SiteLayout.astro";
+import { AUTHOR } from "../../config/site";
+import { formatLongDate, isoDate } from "../../lib/dates";
+import { inlineCodeSegments } from "../../lib/inline-code";
+import { listPosts } from "../../lib/posts";
+
+export const getStaticPaths = (async () => {
+    // Drafts get a route only under `astro dev`, so a production build cannot emit one.
+    const posts = await listPosts({ includeDrafts: import.meta.env.DEV });
+    return posts.map((post) => ({ params: { slug: post.slug }, props: { post } }));
+}) satisfies GetStaticPaths;
+
+type Props = InferGetStaticPropsType<typeof getStaticPaths>;
+
+const { post } = Astro.props;
+const { title, subtitle, description, date, draft } = post.entry.data;
+const { Content } = await render(post.entry);
+const lede = subtitle || description;
+---
+
+<SiteLayout title={title} description={description || subtitle} noindex={draft} ogType="article">
+    <article class="blog-post" data-post={post.slug}>
+        <a href="/blog/" class="back-link">
+            ← back to the blog
+        </a>
+        <header class="post-header">
+            {draft && <p class="post-draft">Draft · not published</p>}
+            <h1>{title}</h1>
+            {lede && (
+                <p class="post-subtitle">
+                    {inlineCodeSegments(lede).map((segment) =>
+                        segment.code ? <code>{segment.text}</code> : segment.text,
+                    )}
+                </p>
+            )}
+            <p class="post-byline">
+                {AUTHOR} · <time datetime={isoDate(date)}>{formatLongDate(date)}</time>
+            </p>
+        </header>
+        <div class="prose">
+            <Content />
+        </div>
+    </article>
+</SiteLayout>

@@ -1,14 +1,20 @@
-name: Deploy to GitHub Pages
+name: Build and deploy
 
 on:
+    pull_request:
     push:
         branches:
             - master
 
+permissions:
+    contents: read
+
 jobs:
     build:
+        name: Check and build
         runs-on: ubuntu-latest
-
+        permissions:
+            contents: read
         steps:
             - name: Checkout repository
               uses: actions/checkout@v4
@@ -16,16 +22,54 @@ jobs:
             - name: Setup Node.js
               uses: actions/setup-node@v4
               with:
-                  node-version: "20"
+                  node-version-file: .nvmrc
+                  cache: npm
 
             - name: Install dependencies
-              run: npm install
+              run: npm ci
 
-            - name: Build project
+            # Mermaid diagrams in posts are rendered to SVG at build time in headless Chromium.
+            - name: Install Chromium
+              run: npx playwright install --with-deps chromium
+
+            - name: Type check
+              run: npm run check
+
+            - name: Build site
               run: npm run build
+
+            - name: Upload verified site
+              if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+              uses: actions/upload-artifact@v4
+              with:
+                  name: site
+                  path: dist
+                  if-no-files-found: error
+                  retention-days: 7
+
+    deploy:
+        name: Publish to GitHub Pages
+        needs: build
+        if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+        # One production publish at a time, in push order.
+        concurrency:
+            group: github-pages-production
+            cancel-in-progress: false
+        steps:
+            - name: Download verified site
+              uses: actions/download-artifact@v4
+              with:
+                  name: site
+                  path: dist
 
             - name: Deploy to GitHub Pages
               uses: peaceiris/actions-gh-pages@v4
               with:
                   github_token: ${{ secrets.GITHUB_TOKEN }}
                   publish_dir: ./dist
+                  # Writes .nojekyll, so Pages serves the _astro/ assets as-is. dist/CNAME
+                  # (from public/) is published with the rest of the site.
+                  enable_jekyll: false

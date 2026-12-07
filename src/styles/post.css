@@ -1,5 +1,8 @@
+/* Styles for /blog/<slug>/ only. Markdown output is generated HTML, so these
+   rules are global under .prose rather than scoped to a component. */
+
 .blog-post {
-    max-width: 720px;
+    width: min(720px, 100% - 2 * var(--gutter));
     margin: 0 auto;
     padding: 2rem 0 4rem;
 }
@@ -49,8 +52,19 @@
     color: var(--text-muted);
 }
 
-.post-404 {
-    margin-top: 1rem;
+/* Shown only on `astro dev` previews of a draft. */
+.post-draft {
+    display: inline-block;
+    margin-bottom: 0.9rem;
+    padding: 0.1rem 0.65rem;
+    font-family: var(--font-sans);
+    font-size-adjust: none;
+    font-size: 0.75rem;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text);
+    border: 1px dashed var(--rose);
+    border-radius: 999px;
 }
 
 /* Long-form prose: serif body for a bookish reading feel */
@@ -59,6 +73,7 @@
     font-size-adjust: var(--font-serif-adjust);
     font-size: 1.03rem;
     line-height: 1.85;
+    overflow-wrap: break-word;
 }
 
 .prose p,
@@ -153,7 +168,59 @@
 
 .prose img {
     max-width: 100%;
+    height: auto;
     border-radius: 10px;
+}
+
+/* Author-written SVG scales down with the column. KaTeX draws some glyphs as
+   SVG with exact sizes, so leave those alone. */
+.prose svg:not(.katex svg) {
+    max-width: 100%;
+    height: auto;
+}
+
+/* Mermaid diagrams are rendered at build time in a light palette; they keep a
+   light surface in both themes so their labels stay legible. */
+.prose svg[id^="mermaid-"] {
+    display: block;
+    margin: 0 auto 1.25rem;
+    padding: 1rem;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+.prose details {
+    margin-bottom: 1.25rem;
+    padding: 0.75rem 1.25rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+}
+
+.prose summary {
+    cursor: pointer;
+    color: var(--text);
+}
+
+.prose details[open] summary {
+    margin-bottom: 0.75rem;
+}
+
+.prose details > :last-child {
+    margin-bottom: 0;
+}
+
+.prose figure {
+    margin: 0 0 1.25rem;
+}
+
+.prose figcaption {
+    margin-top: 0.5rem;
+    font-size: 0.9rem;
+    font-style: italic;
+    color: var(--text-muted);
+    text-align: center;
 }
 
 .prose hr {
@@ -162,10 +229,22 @@
     margin: 2rem 0;
 }
 
+/* Markdown tables come wrapped (see src/lib/rehype-table-scroll.ts) so a wide one
+   scrolls inside the column instead of widening the page. The wrapper carries the
+   vertical margins so they still collapse with neighbouring paragraphs. */
+.prose .table-scroll {
+    overflow-x: auto;
+    margin-bottom: 1.25rem;
+}
+
 .prose table {
     border-collapse: collapse;
     width: 100%;
     font-size: 0.95rem;
+}
+
+.prose .table-scroll > table {
+    margin: 0;
 }
 
 .prose th,
@@ -182,8 +261,11 @@
 /* WSB-Vision's results table reads as an unboxed ledger: rules under the header
    and above the total only, and numeric columns shrunk to their content so
    track labels keep the width on phones. */
-.blog-post[data-post="wsb-vision"] .prose table {
+.blog-post[data-post="wsb-vision"] .prose .table-scroll {
     margin: 1.5rem 0 1.75rem;
+}
+
+.blog-post[data-post="wsb-vision"] .prose table {
     line-height: 1.4;
     font-variant-numeric: lining-nums tabular-nums;
 }
@@ -244,4 +326,60 @@
     .prose {
         font-size: 1.02rem;
     }
+}
+
+/* Pastel syntax highlighting (highlight.js classes) that follows the theme */
+.hljs {
+    color: var(--text);
+    background: var(--code-bg);
+}
+
+.hljs-comment,
+.hljs-quote,
+.hljs-meta {
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-tag,
+.hljs-doctag,
+.hljs-built_in {
+    color: var(--accent);
+}
+
+.hljs-string,
+.hljs-regexp,
+.hljs-addition,
+.hljs-attribute,
+.hljs-symbol,
+.hljs-bullet {
+    color: var(--mint);
+}
+
+.hljs-number,
+.hljs-literal,
+.hljs-deletion,
+.hljs-link {
+    color: var(--rose);
+}
+
+.hljs-title,
+.hljs-name,
+.hljs-section,
+.hljs-attr,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-type,
+.hljs-function {
+    color: var(--honey);
+}
+
+.hljs-emphasis {
+    font-style: italic;
+}
+
+.hljs-strong {
+    font-weight: 700;
 }

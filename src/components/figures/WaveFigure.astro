@@ -1,0 +1,130 @@
+---
+// An example of an interactive figure for .mdx posts: a static sine-wave plot
+// that works without JavaScript, plus an amplitude slider the script reveals.
+// Each instance enhances only its own markup, so a post can hold several.
+import { WAVE_HEIGHT, WAVE_WIDTH, formatAmplitude, wavePath } from "./wave";
+
+interface Props {
+    caption: string;
+}
+
+const { caption } = Astro.props;
+const AMPLITUDE = 1;
+const label = formatAmplitude(AMPLITUDE);
+---
+
+<wave-figure>
+    <figure class="wave-figure">
+        <svg
+            class="wave-plot"
+            viewBox={`0 0 ${WAVE_WIDTH} ${WAVE_HEIGHT}`}
+            role="img"
+            aria-label={`Sine wave with amplitude ${label}`}
+            data-wave-plot
+        >
+            <line class="wave-axis" x1="0" y1={WAVE_HEIGHT / 2} x2={WAVE_WIDTH} y2={WAVE_HEIGHT / 2}></line>
+            <path class="wave-line" d={wavePath(AMPLITUDE)} data-wave-path></path>
+        </svg>
+        <div class="wave-controls" data-wave-controls hidden>
+            <label>
+                Amplitude
+                <input type="range" min="0" max="2" step="0.1" value={AMPLITUDE} data-wave-input />
+            </label>
+            <output data-wave-output>{label}</output>
+        </div>
+        <figcaption>{caption}</figcaption>
+    </figure>
+</wave-figure>
+
+<style>
+    wave-figure {
+        display: block;
+        margin-bottom: 1.25rem;
+    }
+
+    .wave-figure {
+        padding: 1rem 1.25rem;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+    }
+
+    .wave-plot {
+        display: block;
+        width: 100%;
+        height: auto;
+    }
+
+    .wave-axis {
+        stroke: var(--border);
+        stroke-width: 1;
+    }
+
+    .wave-line {
+        fill: none;
+        stroke: var(--accent);
+        stroke-width: 2.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .wave-controls {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        margin-top: 0.75rem;
+        font-family: var(--font-sans);
+        font-size-adjust: none;
+        font-size: 0.85rem;
+        color: var(--text-muted);
+    }
+
+    label {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        gap: 0.6rem;
+    }
+
+    input {
+        flex: 1;
+        min-width: 0;
+        accent-color: var(--accent);
+    }
+
+    output {
+        min-width: 3ch;
+        font-family: var(--font-mono);
+        color: var(--text);
+        text-align: right;
+    }
+</style>
+
+<script>
+    import { formatAmplitude, wavePath } from "./wave";
+
+    class WaveFigureElement extends HTMLElement {
+        connectedCallback(): void {
+            const input = this.querySelector<HTMLInputElement>("[data-wave-input]");
+            const output = this.querySelector<HTMLOutputElement>("[data-wave-output]");
+            const plot = this.querySelector<SVGSVGElement>("[data-wave-plot]");
+            const path = this.querySelector<SVGPathElement>("[data-wave-path]");
+            const controls = this.querySelector<HTMLElement>("[data-wave-controls]");
+            if (!input || !output || !plot || !path || !controls) return;
+
+            const update = (): void => {
+                const label = formatAmplitude(input.valueAsNumber);
+                path.setAttribute("d", wavePath(input.valueAsNumber));
+                plot.setAttribute("aria-label", `Sine wave with amplitude ${label}`);
+                output.value = label;
+            };
+
+            input.addEventListener("input", update);
+            // A restored form value (back/forward navigation) may differ from the markup.
+            update();
+            controls.hidden = false;
+        }
+    }
+
+    customElements.define("wave-figure", WaveFigureElement);
+</script>

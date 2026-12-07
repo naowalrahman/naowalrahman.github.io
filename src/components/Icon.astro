@@ -1,0 +1,26 @@
+---
+import { ICONS, type IconName } from "./icons";
+
+interface Props {
+    name: IconName;
+    class?: string;
+}
+
+const { name, class: className } = Astro.props;
+const icon = ICONS[name];
+---
+
+<svg
+    class:list={["icon", className]}
+    viewBox={icon.viewBox}
+    width="1em"
+    height="1em"
+    fill={icon.stroked ? "none" : "currentColor"}
+    stroke={icon.stroked ? "currentColor" : "none"}
+    stroke-width={icon.stroked ? 2 : undefined}
+    stroke-linecap={icon.stroked ? "round" : undefined}
+    stroke-linejoin={icon.stroked ? "round" : undefined}
+    aria-hidden="true"
+    focusable="false"
+    set:html={icon.body}
+/>

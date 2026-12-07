@@ -1,0 +1,65 @@
+---
+import type { Project } from "../data/projects";
+
+interface Props {
+    project: Project;
+    /** Heading level for the title, so each group nests under its own heading. */
+    level: 2 | 3;
+}
+
+const { project, level } = Astro.props;
+const Heading = level === 2 ? "h2" : "h3";
+---
+
+<a class="project-card" href={project.link} target="_blank" rel="noopener noreferrer">
+    <span class="project-languages">{project.languages}</span>
+    <Heading class="project-title">{project.title}</Heading>
+    <p>{project.description}</p>
+</a>
+
+<style>
+    .project-card {
+        display: block;
+        background: var(--surface);
+        padding: 2rem;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        transition:
+            transform 0.3s ease,
+            border-color 0.3s ease;
+    }
+
+    .project-card:hover {
+        transform: translateY(-4px);
+        border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+    }
+
+    .project-card:focus-visible {
+        outline-offset: 3px;
+        border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+    }
+
+    .project-languages {
+        display: block;
+        font-family: var(--font-sans);
+        font-size-adjust: none;
+        font-size: 0.78rem;
+        line-height: 1.65;
+        color: var(--accent);
+        padding-bottom: 0.8rem;
+        margin-bottom: 0.8rem;
+        border-bottom: 1px solid var(--border);
+    }
+
+    .project-title {
+        font-size: 1.4rem;
+        margin-bottom: 0.8rem;
+        color: var(--text);
+    }
+
+    p {
+        color: var(--text-muted);
+        line-height: 1.5;
+        font-size: 0.95rem;
+    }
+</style>

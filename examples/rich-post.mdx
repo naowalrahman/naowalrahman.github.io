@@ -1,0 +1,19 @@
+---
+title: An Interactive Figure
+subtitle: Importing a component into an `.mdx` post
+description: A copyable example of an MDX post with an interactive figure.
+date: 2026-12-07
+draft: true
+---
+
+import WaveFigure from "@/components/figures/WaveFigure.astro";
+
+MDX posts are Markdown plus imports and components. Anything under `src/` can be imported through the `@/` alias, so this works from any post without a relative path.
+
+<WaveFigure caption="y = A sin x. Drag the slider, or focus it and use the arrow keys, to change the amplitude A." />
+
+Every figure on a page is independent, and readers without JavaScript still see the plot and its caption:
+
+<WaveFigure caption="A second figure, unaffected by the first." />
+
+Math and code behave exactly as in a `.md` post: $y = A \sin x$.

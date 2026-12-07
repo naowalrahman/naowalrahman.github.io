@@ -1,0 +1,8 @@
+# Generated output
+dist
+.astro
+package-lock.json
+
+# Authored prose: posts, examples and docs keep their hand formatting.
+*.md
+*.mdx

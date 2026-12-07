@@ -1,0 +1,310 @@
+---
+import Icon from "./Icon.astro";
+
+interface Props {
+    pathname: string;
+}
+
+interface NavLink {
+    readonly href: string;
+    readonly label: string;
+}
+
+const LINKS = [
+    { href: "/", label: "About Me" },
+    { href: "/projects/", label: "Projects" },
+    { href: "/blog/", label: "Blog" },
+] as const satisfies readonly NavLink[];
+
+const { pathname } = Astro.props;
+const path = pathname.endsWith("/") ? pathname : `${pathname}/`;
+
+// The exact route is the current page; a post is a location inside the Blog section.
+function currentState(href: string): "page" | "location" | undefined {
+    if (path === href) return "page";
+    if (href !== "/" && path.startsWith(href)) return "location";
+    return undefined;
+}
+---
+
+<header class="navbar" data-navbar>
+    <a href="/" class="logo">
+        Naowal Rahman<span class="logo-dot">.</span>
+    </a>
+    <nav class="nav-menu" aria-label="Main">
+        {/* Revealed by the script below; without JS the links are always shown. */}
+        <button
+            type="button"
+            class="nav-button menu-toggle"
+            aria-label="Menu"
+            aria-controls="site-nav-links"
+            aria-expanded="false"
+            data-menu-toggle
+            hidden
+        >
+            <Icon name="menu" class="menu-icon-open" />
+            <Icon name="close" class="menu-icon-close" />
+        </button>
+        <ul class="nav-links" id="site-nav-links">
+            {LINKS.map(({ href, label }) => {
+                const state = currentState(href);
+                return (
+                    <li>
+                        <a href={href} class:list={["nav-link", { active: state }]} aria-current={state}>
+                            {label}
+                        </a>
+                    </li>
+                );
+            })}
+            <li class="theme-item" data-theme-item hidden>
+                <button type="button" class="nav-button theme-toggle" aria-pressed="false" data-theme-toggle>
+                    <span class="visually-hidden">Dark theme</span>
+                    <Icon name="moon" class="theme-icon-moon" />
+                    <Icon name="sun" class="theme-icon-sun" />
+                </button>
+            </li>
+        </ul>
+    </nav>
+</header>
+
+<style>
+    .navbar {
+        position: sticky;
+        top: 0;
+        z-index: 100;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        align-items: center;
+        column-gap: 1rem;
+        width: 100%;
+        max-width: 1600px;
+        margin: 0 auto;
+        padding: 0 var(--gutter);
+        background: color-mix(in srgb, var(--background) 85%, transparent);
+        backdrop-filter: blur(8px);
+        -webkit-backdrop-filter: blur(8px);
+        border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+    }
+
+    .logo {
+        font-family: var(--font-serif);
+        font-size-adjust: var(--font-serif-adjust);
+        font-size: 1.5rem;
+        font-weight: 400;
+    }
+
+    .logo-dot {
+        color: var(--accent);
+    }
+
+    .nav-menu {
+        position: relative;
+        display: flex;
+        align-items: center;
+    }
+
+    .nav-links {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        column-gap: 2rem;
+        list-style: none;
+    }
+
+    .nav-link {
+        font-family: var(--font-serif);
+        font-size-adjust: var(--font-serif-adjust);
+        font-size: 1.05rem;
+        font-weight: 400;
+        color: var(--text-muted);
+        position: relative;
+        transition: color 0.2s;
+    }
+
+    .nav-link::after {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: -4px;
+        height: 2px;
+        border-radius: 2px;
+        background: var(--accent);
+        transform: scaleX(0);
+        transform-origin: left;
+        transition: transform 0.25s ease;
+    }
+
+    .nav-link:hover {
+        color: var(--text);
+    }
+
+    .nav-link.active {
+        color: var(--accent);
+    }
+
+    .nav-link.active::after {
+        transform: scaleX(1);
+    }
+
+    .nav-button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0.5rem;
+        font-size: 1.25rem;
+        color: var(--text);
+        background: none;
+        border: 1px solid transparent;
+        border-radius: 8px;
+        cursor: pointer;
+    }
+
+    .theme-toggle {
+        transition:
+            background 0.2s,
+            border-color 0.2s;
+    }
+
+    .theme-toggle:hover {
+        background: var(--surface-2);
+        border-color: var(--border);
+    }
+
+    /* The icon shows the theme a click switches to. */
+    .theme-toggle :global(.theme-icon-sun),
+    :global(:root[data-theme="dark"]) .theme-toggle :global(.theme-icon-moon) {
+        display: none;
+    }
+
+    :global(:root[data-theme="dark"]) .theme-toggle :global(.theme-icon-sun) {
+        display: block;
+    }
+
+    .menu-toggle,
+    .menu-toggle[aria-expanded="true"] :global(.menu-icon-open),
+    .menu-toggle[aria-expanded="false"] :global(.menu-icon-close) {
+        display: none;
+    }
+
+    @media (max-width: 768px) {
+        /* Without the script, the links wrap onto their own row under the logo. */
+        .nav-links {
+            column-gap: 1.25rem;
+            padding-bottom: 0.4rem;
+        }
+
+        /* With it, they collapse into a dropdown behind the menu button. */
+        [data-enhanced] .menu-toggle {
+            display: flex;
+        }
+
+        [data-enhanced] .nav-links {
+            display: none;
+            position: absolute;
+            top: calc(100% + 0.5rem);
+            right: 0;
+            z-index: 100;
+            flex-direction: column;
+            align-items: center;
+            gap: 1rem;
+            min-width: 140px;
+            padding: 1rem;
+            text-align: center;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            box-shadow: 0 10px 30px color-mix(in srgb, var(--text) 12%, transparent);
+        }
+
+        [data-enhanced] .menu-toggle[aria-expanded="true"] + .nav-links {
+            display: flex;
+        }
+
+        [data-enhanced] .nav-link::after {
+            display: none;
+        }
+    }
+
+    @media (max-width: 768px) and (prefers-reduced-motion: no-preference) {
+        [data-enhanced] .menu-toggle[aria-expanded="true"] + .nav-links {
+            animation: dropdown-in 0.3s ease;
+        }
+
+        @keyframes dropdown-in {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+        }
+    }
+</style>
+
+<script>
+    const MOBILE = window.matchMedia("(max-width: 768px)");
+
+    function enhanceMenu(navbar: HTMLElement): void {
+        const toggle = navbar.querySelector<HTMLButtonElement>("[data-menu-toggle]");
+        const menu = navbar.querySelector<HTMLElement>(".nav-menu");
+        if (!toggle || !menu) return;
+
+        const isOpen = (): boolean => toggle.getAttribute("aria-expanded") === "true";
+        const setOpen = (open: boolean): void => toggle.setAttribute("aria-expanded", String(open));
+
+        toggle.hidden = false;
+        navbar.dataset["enhanced"] = "";
+
+        toggle.addEventListener("click", () => setOpen(!isOpen()));
+
+        document.addEventListener("keydown", (event) => {
+            if (event.key !== "Escape" || !isOpen()) return;
+            setOpen(false);
+            toggle.focus();
+        });
+
+        document.addEventListener("pointerdown", (event) => {
+            if (isOpen() && event.target instanceof Node && !menu.contains(event.target)) {
+                setOpen(false);
+            }
+        });
+
+        // A dropdown left open on a phone-width window must not linger as hidden
+        // state once the window is wide enough to show the links inline.
+        MOBILE.addEventListener("change", (event) => {
+            if (!event.matches) setOpen(false);
+        });
+    }
+
+    function enhanceThemeToggle(navbar: HTMLElement): void {
+        const item = navbar.querySelector<HTMLElement>("[data-theme-item]");
+        const button = navbar.querySelector<HTMLButtonElement>("[data-theme-toggle]");
+        const menuToggle = navbar.querySelector<HTMLButtonElement>("[data-menu-toggle]");
+        if (!item || !button) return;
+
+        const root = document.documentElement;
+        const sync = (): void => button.setAttribute("aria-pressed", String(root.dataset["theme"] === "dark"));
+
+        sync();
+        item.hidden = false;
+
+        button.addEventListener("click", () => {
+            const next = root.dataset["theme"] === "dark" ? "light" : "dark";
+            root.dataset["theme"] = next;
+            sync();
+            if (MOBILE.matches) menuToggle?.setAttribute("aria-expanded", "false");
+            // The page already switched; failing to remember it only costs the next visit.
+            try {
+                window.localStorage.setItem("theme", next);
+            } catch {
+                // Storage is unavailable.
+            }
+        });
+    }
+
+    const navbar = document.querySelector<HTMLElement>("[data-navbar]");
+    if (navbar) {
+        enhanceMenu(navbar);
+        enhanceThemeToggle(navbar);
+    }
+</script>

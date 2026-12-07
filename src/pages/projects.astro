@@ -1,0 +1,71 @@
+---
+import ProjectCard from "../components/ProjectCard.astro";
+import { PROJECTS, SIDE_HOBBIES } from "../data/projects";
+import SiteLayout from "../layouts/SiteLayout.astro";
+---
+
+<SiteLayout
+    title="Projects"
+    description="Software and machine learning projects built by Naowal Rahman, from trading models to full-stack web apps."
+>
+    <div class="projects">
+        <section aria-labelledby="projects-heading">
+            <h1 class="title enter" id="projects-heading" style="--enter-delay: 0.05s">
+                My Projects
+            </h1>
+            <ul class="projects-grid enter" style="--enter-delay: 0.1s">
+                {PROJECTS.map((project) => (
+                    <li>
+                        <ProjectCard project={project} level={2} />
+                    </li>
+                ))}
+            </ul>
+        </section>
+
+        <section aria-labelledby="hobbies-heading">
+            <h2 class="title enter" id="hobbies-heading" style="--enter-delay: 0.15s">
+                Side Hobbies
+            </h2>
+            <ul class="projects-grid enter" style="--enter-delay: 0.2s">
+                {SIDE_HOBBIES.map((project) => (
+                    <li>
+                        <ProjectCard project={project} level={3} />
+                    </li>
+                ))}
+            </ul>
+        </section>
+    </div>
+</SiteLayout>
+
+<style>
+    .projects {
+        width: min(1400px, 100% - 2 * var(--gutter));
+        margin: 0 auto;
+        padding: 2rem;
+    }
+
+    .title {
+        text-align: center;
+        font-size: 2.5rem;
+    }
+
+    .projects-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+        gap: 2rem;
+        margin-top: 2rem;
+        margin-bottom: 3rem;
+        list-style: none;
+    }
+
+    /* Cards in a row share the tallest card's height. */
+    .projects-grid > li {
+        display: grid;
+    }
+
+    @media (max-width: 1200px) {
+        .projects-grid {
+            grid-template-columns: minmax(0, 1fr);
+        }
+    }
+</style>

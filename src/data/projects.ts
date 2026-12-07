@@ -1,9 +1,15 @@
-import "./Projects.css";
-import { motion } from "framer-motion";
-import { ROOT_DOMAIN } from "../config";
-import Seo from "../components/Seo";
+import { SITE_URL } from "../config/site";
 
-const projectsData = [
+export interface Project {
+    readonly title: string;
+    readonly description: string;
+    /** Comma-separated stack, shown above the title. */
+    readonly languages: string;
+    /** Where the card leads; opens in a new tab. */
+    readonly link: string;
+}
+
+export const PROJECTS = [
     {
         languages: "NextJS, Supabase, Chakra UI, TypeScript",
         title: "Munchy",
@@ -44,7 +50,8 @@ const projectsData = [
         title: "Groqqo",
         description:
             "A clean, aesthetically pleasing web interface for the Groq API to take advantage of hyper-fast AI inference. Features a responsive and themed design, with ability to use any of Groq's text-based production and preview LLMs.",
-        link: `https://${ROOT_DOMAIN}/groqqo`,
+        // A sibling project site on the same host, not a route of this one.
+        link: `${SITE_URL}/groqqo`,
     },
     {
         languages: "WPILib, Java",
@@ -67,9 +74,9 @@ const projectsData = [
             "A soft body composed of nodes of constant mass connected by springs of negligible mass. It is able able to stretch, compress, and (seemingly) bend while still maintaining a rigid nature. All motion impemented purely with Newtonian physics.",
         link: "https://glowscript.org/#/user/trawalphysics/folder/MyPrograms/program/bouncyjelly",
     },
-];
+] as const satisfies readonly Project[];
 
-const sideHobbiesData = [
+export const SIDE_HOBBIES = [
     {
         languages: "C++, Python",
         title: "Competitive Programming",
@@ -103,69 +110,13 @@ const sideHobbiesData = [
     //     languages: "Python, Sympy, Matplotlib",
     //     title: "Calc",
     //     description: "A fast, hackable, terminal-based calculator with algebra and graphing support.",
-    //     link: `https://${ROOT_DOMAIN}/calc`,
+    //     link: `${SITE_URL}/calc`,
     // },
     // {
     //     languages: "JavaScript",
     //     title: "RISer",
     //     description:
     //         "A reverse image search browser extension for chromium-based browsers. Uses the Google Images API.",
-    //     link: `https://${ROOT_DOMAIN}/riser`,
+    //     link: `${SITE_URL}/riser`,
     // },
-];
-
-export default function Projects() {
-    return (
-        <div className="projects">
-            <Seo
-                title="Projects"
-                description="Software and machine learning projects built by Naowal Rahman, from trading models to full-stack web apps."
-            />
-            <motion.header
-                className="projects-header"
-                initial={{ y: 12, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.4, delay: 0.05 }}
-            >
-                <h1 className="title">My Projects</h1>
-            </motion.header>
-            <motion.div
-                className="projects-grid"
-                initial={{ y: 12, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.4, delay: 0.1 }}
-            >
-                {projectsData.map((project, idx) => (
-                    <div key={idx} className="project-card" onClick={() => window.open(project.link, "_blank")}>
-                        <div className="project-languages">{project.languages}</div>
-                        <h3>{project.title}</h3>
-                        <p>{project.description}</p>
-                    </div>
-                ))}
-            </motion.div>
-
-            <motion.header
-                className="projects-header"
-                initial={{ y: 12, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.4, delay: 0.15 }}
-            >
-                <h1 className="title">Side Hobbies</h1>
-            </motion.header>
-            <motion.div
-                className="projects-grid"
-                initial={{ y: 12, opacity: 0 }}
-                animate={{ y: 0, opacity: 1 }}
-                transition={{ duration: 0.4, delay: 0.2 }}
-            >
-                {sideHobbiesData.map((hobby, idx) => (
-                    <div key={idx} className="project-card" onClick={() => window.open(hobby.link, "_blank")}>
-                        <div className="project-languages">{hobby.languages}</div>
-                        <h3>{hobby.title}</h3>
-                        <p>{hobby.description}</p>
-                    </div>
-                ))}
-            </motion.div>
-        </div>
-    );
-}
+] as const satisfies readonly Project[];

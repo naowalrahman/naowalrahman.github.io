@@ -1,0 +1,94 @@
+---
+import "@fontsource/lunasima/400.css";
+import "@fontsource/lunasima/700.css";
+import "@fontsource/lora/400.css";
+import "@fontsource/lora/400-italic.css";
+import "@fontsource/lora/700.css";
+import "../styles/global.css";
+import Navbar from "../components/Navbar.astro";
+import { AUTHOR, SITE_DESCRIPTION, SITE_NAME, canonicalUrl, pageTitle } from "../config/site";
+import themeInit from "../scripts/theme-init.ts?raw";
+
+interface Props {
+    /** Page title; the site name is appended. Omit for the site name alone. */
+    title?: string | undefined;
+    description?: string | undefined;
+    /** Keep the page out of search indexes (error page, draft previews). */
+    noindex?: boolean;
+    /** Emit canonical and og:url. Off for pages with no stable URL, like the 404. */
+    canonical?: boolean;
+    ogType?: "website" | "article";
+}
+
+const { title, description = SITE_DESCRIPTION, noindex = false, canonical = true, ogType = "website" } = Astro.props;
+
+const fullTitle = pageTitle(title);
+const url = canonicalUrl(Astro.url.pathname);
+---
+
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{fullTitle}</title>
+        <meta name="description" content={description} />
+        {canonical && <link rel="canonical" href={url} />}
+        {noindex && <meta name="robots" content="noindex" />}
+        <meta property="og:type" content={ogType} />
+        <meta property="og:site_name" content={SITE_NAME} />
+        <meta property="og:title" content={fullTitle} />
+        <meta property="og:description" content={description} />
+        {canonical && <meta property="og:url" content={url} />}
+        <meta name="twitter:card" content="summary" />
+        <link rel="icon" href="/favicon.ico" />
+        <script is:inline set:html={themeInit} />
+    </head>
+    <body>
+        <a class="skip-link" href="#main">
+            Skip to content
+        </a>
+        <Navbar pathname={Astro.url.pathname} />
+        <main id="main">
+            <slot />
+        </main>
+        <footer class="footer">
+            &copy; {new Date().getFullYear()} {AUTHOR}&nbsp;&middot;&nbsp;&nbsp;thanks for visiting!
+        </footer>
+    </body>
+</html>
+
+<style>
+    main {
+        flex: 1;
+    }
+
+    .skip-link {
+        position: absolute;
+        top: 0.5rem;
+        left: var(--gutter);
+        z-index: 200;
+        padding: 0.5rem 0.9rem;
+        font-family: var(--font-sans);
+        font-size-adjust: none;
+        font-size: 0.9rem;
+        color: var(--accent);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        transform: translateY(-200%);
+    }
+
+    .skip-link:focus {
+        transform: none;
+    }
+
+    .footer {
+        padding: 2.5rem var(--gutter) 2rem;
+        font-family: var(--font-sans);
+        font-size-adjust: none;
+        font-size: 0.78rem;
+        color: var(--text-muted);
+        text-align: center;
+    }
+</style>

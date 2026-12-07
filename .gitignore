@@ -9,8 +9,10 @@ lerna-debug.log*
 
 node_modules
 dist
-dist-ssr
 *.local
+
+# Astro's generated types and content store
+.astro
 
 # Editor directories and files
 .vscode/*

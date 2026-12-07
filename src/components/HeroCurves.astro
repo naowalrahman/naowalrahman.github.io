@@ -1,6 +1,8 @@
+---
 // Decorative math art for the home hero: a field of superposed harmonics.
 // Each line is A·sin(2πf·t + φ) + a second harmonic, shaped by a sin^1.2
 // envelope so every curve converges at the edges like a vibrating string.
+// Computed once at build time; the page ships only the resulting paths.
 const WIDTH = 1200;
 const HEIGHT = 480;
 const LINES = 18;
@@ -8,7 +10,13 @@ const POINTS = 160;
 
 const STROKES = ["var(--accent)", "var(--accent)", "var(--rose)", "var(--accent)", "var(--mint)", "var(--accent)"];
 
-const curves = Array.from({ length: LINES }, (_, i) => {
+interface Curve {
+    d: string;
+    stroke: string;
+    opacity: number;
+}
+
+const curves: Curve[] = Array.from({ length: LINES }, (_, i) => {
     const u = i / (LINES - 1);
     const baseline = HEIGHT * (0.16 + 0.68 * u);
     const amplitude = 22 + 40 * Math.sin(Math.PI * u);
@@ -29,22 +37,28 @@ const curves = Array.from({ length: LINES }, (_, i) => {
 
     return {
         d,
-        stroke: STROKES[i % STROKES.length],
+        stroke: STROKES[i % STROKES.length] ?? "var(--accent)",
         opacity: 0.1 + 0.16 * Math.sin(Math.PI * u),
     };
 });
+---
 
-export default function HeroCurves() {
-    return (
-        <svg
-            className="hero-curves"
-            viewBox={`0 0 ${WIDTH} ${HEIGHT}`}
-            preserveAspectRatio="xMidYMid slice"
-            aria-hidden="true"
-        >
-            {curves.map((curve, i) => (
-                <path key={i} d={curve.d} fill="none" stroke={curve.stroke} strokeWidth="1.1" opacity={curve.opacity} />
-            ))}
-        </svg>
-    );
-}
+<svg class="hero-curves" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    {curves.map((curve) => (
+        <path d={curve.d} fill="none" stroke={curve.stroke} stroke-width="1.1" opacity={curve.opacity} />
+    ))}
+</svg>
+
+<style>
+    /* Fills the positioned hero behind its text, bleeding past it on every side,
+       and fades out radially. The hero clips the horizontal bleed. */
+    .hero-curves {
+        position: absolute;
+        inset: -2.5rem -6rem;
+        width: calc(100% + 12rem);
+        height: calc(100% + 5rem);
+        -webkit-mask-image: radial-gradient(ellipse 60% 80% at 50% 50%, black 25%, transparent 78%);
+        mask-image: radial-gradient(ellipse 60% 80% at 50% 50%, black 25%, transparent 78%);
+        pointer-events: none;
+    }
+</style>

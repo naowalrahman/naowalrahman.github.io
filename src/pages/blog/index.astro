@@ -1,0 +1,98 @@
+---
+import SiteLayout from "../../layouts/SiteLayout.astro";
+import { formatMonthYear, isoDate } from "../../lib/dates";
+import { listPosts } from "../../lib/posts";
+
+// Drafts never appear here, not even in `astro dev`; preview them at their own URL.
+const posts = await listPosts();
+---
+
+<SiteLayout title="Blog" description="Writing on machine learning, math, and software by Naowal Rahman.">
+    <div class="blog">
+        <header class="blog-header enter">
+            <h1 class="title">Blog</h1>
+            <p class="blog-subtitle">To share cool stuff I've been working on or have learned.</p>
+        </header>
+
+        {posts.length > 0 ? (
+            <ul class="post-list enter" style="--enter-delay: 0.05s">
+                {posts.map(({ slug, entry }) => (
+                    <li>
+                        <a href={`/blog/${slug}/`} class="post-entry">
+                            <time class="post-date" datetime={isoDate(entry.data.date)}>
+                                {formatMonthYear(entry.data.date)}
+                            </time>
+                            <h2>{entry.data.title}</h2>
+                            {entry.data.description && <p>{entry.data.description}</p>}
+                        </a>
+                    </li>
+                ))}
+            </ul>
+        ) : (
+            <p class="post-empty">No published posts yet.</p>
+        )}
+    </div>
+</SiteLayout>
+
+<style>
+    .blog {
+        width: min(680px, 100% - 2 * var(--gutter));
+        margin: 0 auto;
+        padding: 3rem 0 4rem;
+    }
+
+    .blog-header {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        margin-bottom: 3.5rem;
+    }
+
+    .title {
+        font-size: 2.5rem;
+        text-align: left;
+    }
+
+    .blog-subtitle,
+    .post-empty {
+        color: var(--text-muted);
+        font-style: italic;
+        max-width: 34rem;
+    }
+
+    .post-list {
+        display: flex;
+        flex-direction: column;
+        gap: 2.75rem;
+        list-style: none;
+    }
+
+    .post-entry {
+        display: block;
+    }
+
+    .post-date {
+        font-family: var(--font-sans);
+        font-size-adjust: none;
+        font-size: 0.78rem;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--text-muted);
+    }
+
+    .post-entry h2 {
+        font-size: 1.5rem;
+        margin: 0.25rem 0 0.35rem;
+        transition: color 0.2s;
+    }
+
+    .post-entry:hover h2 {
+        color: var(--accent);
+    }
+
+    .post-entry p {
+        color: var(--text-muted);
+        font-size: 1rem;
+        max-width: 36rem;
+    }
+</style>
