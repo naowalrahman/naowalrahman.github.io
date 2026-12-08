@@ -17,7 +17,7 @@
     --surface: #ffffff;
     --surface-2: #f2ede4;
     --code-bg: #f4f1fa;
-    --text: #443e58;
+    --text: #2f2a42;
     --text-muted: #857e9b;
     --accent: #6d75bd;
     --accent-strong: #545c99;
@@ -25,6 +25,10 @@
     --mint: #3e8f72;
     --honey: #b07d3a;
     --border: #e6dfd2;
+
+    /* Running text sits a shade softer than headings, at the same contrast in
+       both themes: about 12.9:1 for --text and 10.6:1 for --text-body. */
+    --text-body: color-mix(in srgb, var(--text) 93.5%, transparent);
 }
 
 :root[data-theme="dark"] {
@@ -43,6 +47,7 @@
     --mint: #96d0b0;
     --honey: #dcbc8a;
     --border: #3a383c;
+    --text-body: color-mix(in srgb, var(--text) 90%, transparent);
 }
 
 @media (max-width: 768px) {

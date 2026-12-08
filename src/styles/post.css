@@ -79,7 +79,7 @@
 .prose p,
 .prose li,
 .prose td {
-    color: color-mix(in srgb, var(--text) 80%, transparent);
+    color: var(--text-body);
     text-wrap: pretty;
 }
 
