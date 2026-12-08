@@ -32,7 +32,7 @@ function currentState(href: string): "page" | "location" | undefined {
         Naowal Rahman<span class="logo-dot">.</span>
     </a>
     <nav class="nav-menu" aria-label="Main">
-        {/* Revealed by the script below; without JS the links are always shown. */}
+        {/* Both buttons show only when scripts run (data-js); without them the links stay inline. */}
         <button
             type="button"
             class="nav-button menu-toggle"
@@ -40,7 +40,6 @@ function currentState(href: string): "page" | "location" | undefined {
             aria-controls="site-nav-links"
             aria-expanded="false"
             data-menu-toggle
-            hidden
         >
             <Icon name="menu" class="menu-icon-open" />
             <Icon name="close" class="menu-icon-close" />
@@ -56,7 +55,7 @@ function currentState(href: string): "page" | "location" | undefined {
                     </li>
                 );
             })}
-            <li class="theme-item" data-theme-item hidden>
+            <li class="theme-item">
                 <button type="button" class="nav-button theme-toggle" aria-pressed="false" data-theme-toggle>
                     <span class="visually-hidden">Dark theme</span>
                     <Icon name="moon" class="theme-icon-moon" />
@@ -87,6 +86,30 @@ function currentState(href: string): "page" | "location" | undefined {
         border-bottom: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
     }
 
+    @media (prefers-reduced-motion: no-preference) {
+        /* The bar fades in when someone arrives at the site. Moving between its pages
+           it stays put, and the newly current link draws its underline instead. */
+        :global(:root[data-entry]) .navbar {
+            animation: navbar-in 0.4s ease-out;
+        }
+
+        :global(:root:not([data-entry])) .nav-link.active::after {
+            animation: underline-in 0.25s ease;
+        }
+
+        @keyframes navbar-in {
+            from {
+                opacity: 0;
+            }
+        }
+
+        @keyframes underline-in {
+            from {
+                transform: scaleX(0);
+            }
+        }
+    }
+
     .logo {
         font-family: var(--font-serif);
         font-size-adjust: var(--font-serif-adjust);
@@ -113,6 +136,7 @@ function currentState(href: string): "page" | "location" | undefined {
     }
 
     .nav-link {
+        display: block;
         font-family: var(--font-serif);
         font-size-adjust: var(--font-serif-adjust);
         font-size: 1.05rem;
@@ -172,6 +196,14 @@ function currentState(href: string): "page" | "location" | undefined {
         border-color: var(--border);
     }
 
+    .theme-item {
+        display: none;
+    }
+
+    :global(:root[data-js]) .theme-item {
+        display: block;
+    }
+
     /* The icon shows the theme a click switches to. */
     .theme-toggle :global(.theme-icon-sun),
     :global(:root[data-theme="dark"]) .theme-toggle :global(.theme-icon-moon) {
@@ -182,6 +214,13 @@ function currentState(href: string): "page" | "location" | undefined {
         display: block;
     }
 
+    /* 39px tall, icon 8px from the top: the button's height also sets where the
+       dropdown opens, 0.5rem below it. */
+    .menu-toggle {
+        padding-bottom: 11px;
+        border: 0;
+    }
+
     .menu-toggle,
     .menu-toggle[aria-expanded="true"] :global(.menu-icon-open),
     .menu-toggle[aria-expanded="false"] :global(.menu-icon-close) {
@@ -189,19 +228,19 @@ function currentState(href: string): "page" | "location" | undefined {
     }
 
     @media (max-width: 768px) {
-        /* Without the script, the links wrap onto their own row under the logo. */
+        /* Without scripts, the links wrap onto their own row under the logo. */
         .nav-links {
             column-gap: 1.25rem;
             padding-bottom: 0.4rem;
         }
 
-        /* With it, they collapse into a dropdown behind the menu button. */
-        [data-enhanced] .menu-toggle {
+        /* With them, the links collapse into a dropdown behind the menu button that
+           fades and slides in and out. `visibility` keeps the closed menu out of reach. */
+        :global(:root[data-js]) .menu-toggle {
             display: flex;
         }
 
-        [data-enhanced] .nav-links {
-            display: none;
+        :global(:root[data-js]) .nav-links {
             position: absolute;
             top: calc(100% + 0.5rem);
             right: 0;
@@ -216,27 +255,39 @@ function currentState(href: string): "page" | "location" | undefined {
             border: 1px solid var(--border);
             border-radius: 12px;
             box-shadow: 0 10px 30px color-mix(in srgb, var(--text) 12%, transparent);
+            opacity: 0;
+            transform: translateY(-10px);
+            visibility: hidden;
         }
 
-        [data-enhanced] .menu-toggle[aria-expanded="true"] + .nav-links {
-            display: flex;
+        :global(:root[data-js]) .menu-toggle[aria-expanded="true"] + .nav-links {
+            opacity: 1;
+            transform: none;
+            visibility: visible;
         }
 
-        [data-enhanced] .nav-link::after {
+        :global(:root[data-js]) .nav-link::after {
             display: none;
         }
     }
 
     @media (max-width: 768px) and (prefers-reduced-motion: no-preference) {
-        [data-enhanced] .menu-toggle[aria-expanded="true"] + .nav-links {
-            animation: dropdown-in 0.3s ease;
+        :global(:root[data-js]) .nav-links {
+            transition:
+                opacity 0.3s ease-out,
+                transform 0.3s ease-out,
+                visibility 0s linear 0.3s,
+                background-color 0.25s ease,
+                border-color 0.25s ease;
         }
 
-        @keyframes dropdown-in {
-            from {
-                opacity: 0;
-                transform: translateY(-10px);
-            }
+        :global(:root[data-js]) .menu-toggle[aria-expanded="true"] + .nav-links {
+            transition:
+                opacity 0.3s ease-out,
+                transform 0.3s ease-out,
+                visibility 0s,
+                background-color 0.25s ease,
+                border-color 0.25s ease;
         }
     }
 </style>
@@ -251,9 +302,6 @@ function currentState(href: string): "page" | "location" | undefined {
 
         const isOpen = (): boolean => toggle.getAttribute("aria-expanded") === "true";
         const setOpen = (open: boolean): void => toggle.setAttribute("aria-expanded", String(open));
-
-        toggle.hidden = false;
-        navbar.dataset["enhanced"] = "";
 
         toggle.addEventListener("click", () => setOpen(!isOpen()));
 
@@ -277,16 +325,14 @@ function currentState(href: string): "page" | "location" | undefined {
     }
 
     function enhanceThemeToggle(navbar: HTMLElement): void {
-        const item = navbar.querySelector<HTMLElement>("[data-theme-item]");
         const button = navbar.querySelector<HTMLButtonElement>("[data-theme-toggle]");
         const menuToggle = navbar.querySelector<HTMLButtonElement>("[data-menu-toggle]");
-        if (!item || !button) return;
+        if (!button) return;
 
         const root = document.documentElement;
         const sync = (): void => button.setAttribute("aria-pressed", String(root.dataset["theme"] === "dark"));
 
         sync();
-        item.hidden = false;
 
         button.addEventListener("click", () => {
             const next = root.dataset["theme"] === "dark" ? "light" : "dark";

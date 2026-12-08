@@ -298,6 +298,7 @@ const [experience, fun, bookRecs] = SECTIONS;
         font-size-adjust: none;
         font-size: 0.9rem;
         font-weight: 500;
+        line-height: normal;
         display: flex;
         align-items: center;
         gap: 0.6rem;
@@ -320,6 +321,11 @@ const [experience, fun, bookRecs] = SECTIONS;
     .shelf-item.active {
         background: color-mix(in srgb, var(--accent) 12%, transparent);
         color: var(--accent);
+    }
+
+    .shelf-item:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
     }
 
     .shelf-item :global(.shelf-icon) {
@@ -356,8 +362,9 @@ const [experience, fun, bookRecs] = SECTIONS;
         font-size: 1.4rem;
     }
 
-    /* As tabs, the selected tab names the panel; keep the heading for the outline only. */
-    [data-enhanced] .shelf-heading {
+    /* When scripts run (data-js) the sections are tabs from the first frame. The
+       selected tab names its panel, so the heading stays for the outline only. */
+    :global(:root[data-js]) .shelf-heading {
         position: absolute;
         width: 1px;
         height: 1px;
@@ -367,9 +374,45 @@ const [experience, fun, bookRecs] = SECTIONS;
         white-space: nowrap;
     }
 
+    /* Panels share one grid cell so the outgoing one can fade out in place. */
+    :global(:root[data-js]) .shelf-panels {
+        display: grid;
+    }
+
+    :global(:root[data-js]) .shelf-panel {
+        grid-area: 1 / 1;
+    }
+
+    /* Until the script has selected a tab, show the section the URL points at, or
+       else the first one, with its tab highlighted. */
+    :global(:root[data-js]) [data-shelf]:not([data-enhanced]) .shelf-panel:not(:first-child),
+    :global(:root[data-js]) [data-shelf]:not([data-enhanced]) .shelf-panels:has(> :target) > .shelf-panel:not(:target) {
+        display: none;
+    }
+
+    :global(:root[data-js]) [data-shelf]:not([data-enhanced]) .shelf-panel:target {
+        display: flex;
+    }
+
+    :global(:root[data-js]) [data-shelf]:not([data-enhanced]):not(:has(:target)) .shelf > li:first-child .shelf-item {
+        background: color-mix(in srgb, var(--accent) 12%, transparent);
+        color: var(--accent);
+    }
+
     @media (prefers-reduced-motion: no-preference) {
-        [data-enhanced] .shelf-panel {
-            animation: panel-in 0.18s ease-in-out;
+        /* Switching tabs, the old panel fades out and then the new one fades in. */
+        .shelf-panel[data-leaving] {
+            animation: panel-out 0.18s ease-in-out forwards;
+        }
+
+        .shelf-panel[data-entering] {
+            animation: panel-in 0.18s ease-in-out 0.18s backwards;
+        }
+
+        @keyframes panel-out {
+            to {
+                opacity: 0;
+            }
         }
 
         @keyframes panel-in {
@@ -487,13 +530,37 @@ const [experience, fun, bookRecs] = SECTIONS;
         }
         if (tabs.length === 0) return;
 
-        const select = (index: number, focus: boolean): void => {
+        const hide = (panel: HTMLElement): void => {
+            panel.hidden = true;
+            panel.inert = false;
+            panel.removeAttribute("data-leaving");
+        };
+
+        // Selection, focus and the accessibility tree update at once; only the
+        // visuals follow the fade. A leaving panel is inert until it is hidden.
+        const select = (index: number, focus: boolean, animate: boolean): void => {
             tabs.forEach(({ tab, panel }, i) => {
                 const selected = i === index;
                 tab.setAttribute("aria-selected", String(selected));
                 tab.tabIndex = selected ? 0 : -1;
                 tab.classList.toggle("active", selected);
-                panel.hidden = !selected;
+
+                const entering = panel.hasAttribute("data-entering");
+                const leaving = panel.hasAttribute("data-leaving");
+                if (selected) {
+                    if (panel.hidden || leaving) {
+                        panel.removeAttribute("data-leaving");
+                        panel.inert = false;
+                        panel.hidden = false;
+                        if (animate) panel.setAttribute("data-entering", "");
+                    }
+                } else if (!panel.hidden && !leaving) {
+                    panel.removeAttribute("data-entering");
+                    panel.inert = true;
+                    panel.setAttribute("data-leaving", "");
+                    // Nothing to fade: on first setup, mid-entrance, or with reduced motion.
+                    if (!animate || entering || getComputedStyle(panel).animationName === "none") hide(panel);
+                }
             });
             if (focus) tabs[index]?.tab.focus();
         };
@@ -511,7 +578,12 @@ const [experience, fun, bookRecs] = SECTIONS;
             panel.setAttribute("role", "tabpanel");
             panel.setAttribute("aria-labelledby", tab.id);
             panel.tabIndex = 0;
-            tab.addEventListener("click", () => select(index, true));
+            tab.addEventListener("click", () => select(index, true, true));
+            panel.addEventListener("animationend", (event) => {
+                if (event.target !== panel) return;
+                if (panel.hasAttribute("data-leaving")) hide(panel);
+                else panel.removeAttribute("data-entering");
+            });
         });
 
         list.addEventListener("keydown", (event) => {
@@ -538,7 +610,7 @@ const [experience, fun, bookRecs] = SECTIONS;
                     return;
             }
             event.preventDefault();
-            select(next, true);
+            select(next, true, true);
         });
 
         syncOrientation();
@@ -546,7 +618,7 @@ const [experience, fun, bookRecs] = SECTIONS;
 
         // A deep link like /#fun opens on that section.
         const linked = tabs.findIndex(({ panel }) => `#${panel.id}` === window.location.hash);
-        select(Math.max(linked, 0), false);
+        select(Math.max(linked, 0), false, false);
         shelf.dataset["enhanced"] = "";
     }
 

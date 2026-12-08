@@ -20,13 +20,14 @@ const Heading = level === 2 ? "h2" : "h3";
 <style>
     .project-card {
         display: block;
+        position: relative;
+        overflow: hidden;
         background: var(--surface);
         padding: 2rem;
         border-radius: 12px;
         border: 1px solid var(--border);
-        transition:
-            transform 0.3s ease,
-            border-color 0.3s ease;
+        cursor: pointer;
+        transition: all 0.3s ease;
     }
 
     .project-card:hover {

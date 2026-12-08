@@ -25,7 +25,7 @@ const label = formatAmplitude(AMPLITUDE);
             <line class="wave-axis" x1="0" y1={WAVE_HEIGHT / 2} x2={WAVE_WIDTH} y2={WAVE_HEIGHT / 2}></line>
             <path class="wave-line" d={wavePath(AMPLITUDE)} data-wave-path></path>
         </svg>
-        <div class="wave-controls" data-wave-controls hidden>
+        <div class="wave-controls" data-wave-controls>
             <label>
                 Amplitude
                 <input type="range" min="0" max="2" step="0.1" value={AMPLITUDE} data-wave-input />
@@ -68,8 +68,9 @@ const label = formatAmplitude(AMPLITUDE);
         stroke-linejoin: round;
     }
 
+    /* The slider only does something with scripts, so it only shows with them. */
     .wave-controls {
-        display: flex;
+        display: none;
         align-items: center;
         gap: 0.75rem;
         margin-top: 0.75rem;
@@ -77,6 +78,10 @@ const label = formatAmplitude(AMPLITUDE);
         font-size-adjust: none;
         font-size: 0.85rem;
         color: var(--text-muted);
+    }
+
+    :global(:root[data-js]) .wave-controls {
+        display: flex;
     }
 
     label {
@@ -109,8 +114,7 @@ const label = formatAmplitude(AMPLITUDE);
             const output = this.querySelector<HTMLOutputElement>("[data-wave-output]");
             const plot = this.querySelector<SVGSVGElement>("[data-wave-plot]");
             const path = this.querySelector<SVGPathElement>("[data-wave-path]");
-            const controls = this.querySelector<HTMLElement>("[data-wave-controls]");
-            if (!input || !output || !plot || !path || !controls) return;
+            if (!input || !output || !plot || !path) return;
 
             const update = (): void => {
                 const label = formatAmplitude(input.valueAsNumber);
@@ -122,7 +126,6 @@ const label = formatAmplitude(AMPLITUDE);
             input.addEventListener("input", update);
             // A restored form value (back/forward navigation) may differ from the markup.
             update();
-            controls.hidden = false;
         }
     }
 

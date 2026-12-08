@@ -7,7 +7,7 @@ import "@fontsource/lora/700.css";
 import "../styles/global.css";
 import Navbar from "../components/Navbar.astro";
 import { AUTHOR, SITE_DESCRIPTION, SITE_NAME, canonicalUrl, pageTitle } from "../config/site";
-import themeInit from "../scripts/theme-init.ts?raw";
+import prePaint from "../scripts/pre-paint.ts?raw";
 
 interface Props {
     /** Page title; the site name is appended. Omit for the site name alone. */
@@ -42,7 +42,7 @@ const url = canonicalUrl(Astro.url.pathname);
         {canonical && <meta property="og:url" content={url} />}
         <meta name="twitter:card" content="summary" />
         <link rel="icon" href="/favicon.ico" />
-        <script is:inline set:html={themeInit} />
+        <script is:inline set:html={prePaint} />
     </head>
     <body>
         <a class="skip-link" href="#main">
@@ -84,11 +84,17 @@ const url = canonicalUrl(Astro.url.pathname);
     }
 
     .footer {
-        padding: 2.5rem var(--gutter) 2rem;
+        padding: 2.5rem 2rem 2rem;
         font-family: var(--font-sans);
         font-size-adjust: none;
         font-size: 0.78rem;
         color: var(--text-muted);
         text-align: center;
+    }
+
+    @media (max-width: 768px) {
+        .footer {
+            padding: 0 1rem;
+        }
     }
 </style>
