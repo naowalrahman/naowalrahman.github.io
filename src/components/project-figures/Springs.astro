@@ -68,7 +68,6 @@ const outline = `${polyline([
 const hatches = Array.from({ length: 22 }, (_, k) => 78 + k * 12);
 ---
 
-<path class="gravity draw" d="M62 34V76M56 69L62 76L68 69" pathLength="1" style="--d: 0.9s" />
 <line class="ground" x1="64" x2="336" y1={GROUND} y2={GROUND} />
 {hatches.map((x) => (
     <line class="hatch" x1={x} x2={x - 7} y1={GROUND} y2={GROUND + 8} />
@@ -94,14 +93,6 @@ const hatches = Array.from({ length: 22 }, (_, k) => 78 + k * 12);
 </g>
 
 <style>
-    .gravity {
-        fill: none;
-        stroke: var(--text-muted);
-        stroke-width: 1.5;
-        stroke-linecap: round;
-        stroke-linejoin: round;
-    }
-
     .ground {
         stroke: var(--text-muted);
         stroke-opacity: 0.6;

@@ -1,145 +1,342 @@
 ---
-// Naowal.nvim: a Neovim buffer of syntax-highlighted Lua with a bufferline,
-// relative line numbers and a statusline. Hovering drops into insert mode and
-// retypes the word under the cursor.
+// Naowal.nvim: a LazyVim session. Neo-tree lists the config beside a buffer
+// with a bufferline, git signs, relative numbers and indent guides (the
+// cursor's scope picked out), and lualine runs along the foot. Hovering drops
+// into insert mode, types, tabs through the completion menu (supertab), accepts
+// a match, escapes back to normal mode and undoes it all.
+import { itemAt } from "./svg";
 
-type Token = readonly [width: number, kind: "keyword" | "function" | "string" | "number" | "plain"];
+type Kind = "keyword" | "function" | "string" | "number" | "plain";
+type FileKind = "folder" | "lua" | "json" | "doc";
 
-const LINES: readonly (readonly [indent: number, tokens: readonly Token[]])[] = [
-    [
-        0,
-        [
-            [22, "keyword"],
-            [10, "plain"],
-            [4, "plain"],
-            [8, "plain"],
-        ],
-    ],
-    [0, []],
-    [
-        0,
-        [
-            [34, "keyword"],
-            [40, "function"],
-            [24, "plain"],
-        ],
-    ],
-    [
-        1,
-        [
-            [18, "plain"],
-            [52, "function"],
-            [4, "plain"],
-            [20, "keyword"],
-        ],
-    ],
-    [
-        1,
-        [
-            [30, "function"],
-            [30, "string"],
-            [26, "function"],
-        ],
-    ],
-    [
-        2,
-        [
-            [20, "plain"],
-            [4, "plain"],
-            [46, "string"],
-        ],
-    ],
-    [
-        2,
-        [
-            [30, "plain"],
-            [4, "plain"],
-            [18, "number"],
-        ],
-    ],
-    [1, [[10, "plain"]]],
-    [0, [[16, "keyword"]]],
-    [
-        0,
-        [
-            [24, "keyword"],
-            [8, "plain"],
-        ],
-    ],
+const TREE: readonly (readonly [depth: number, kind: FileKind, width: number])[] = [
+    [0, "folder", 18],
+    [1, "folder", 30],
+    [2, "lua", 34],
+    [2, "lua", 30],
+    [1, "folder", 30],
+    [2, "lua", 38],
+    [2, "lua", 22],
+    [0, "lua", 24],
+    [0, "json", 40],
+    [0, "doc", 32],
 ];
-const CURSOR_LINE = 6;
-const TOP = 52;
-const PITCH = 13;
-const CODE = 70;
-const INDENT = 14;
-const GAP = 4.5;
+const OPEN_FILE = 5;
+const TREE_X = 28;
+const TREE_INDENT = 9;
+const TREE_TOP = 42;
+const TREE_PITCH = 13.5;
 
-const lines = LINES.map(([indent, tokens], i) => {
-    let x = CODE + indent * INDENT;
-    const placed = tokens.map(([width, kind]) => {
-        const token = { x, width, kind };
+const CODE: readonly (readonly [indent: number, tokens: readonly (readonly [Kind, number])[]])[] = [
+    [
+        0,
+        [
+            ["keyword", 26],
+            ["plain", 6],
+        ],
+    ],
+    [
+        1,
+        [
+            ["string", 76],
+            ["plain", 4],
+        ],
+    ],
+    [
+        1,
+        [
+            ["plain", 24],
+            ["plain", 4],
+            ["string", 52],
+            ["plain", 4],
+        ],
+    ],
+    [
+        1,
+        [
+            ["plain", 28],
+            ["plain", 4],
+            ["keyword", 36],
+            ["plain", 8],
+        ],
+    ],
+    [
+        2,
+        [
+            ["keyword", 22],
+            ["plain", 14],
+            ["plain", 4],
+            ["function", 34],
+            ["string", 22],
+        ],
+    ],
+    [
+        2,
+        [
+            ["plain", 14],
+            ["function", 26],
+            ["plain", 8],
+        ],
+    ],
+    [
+        3,
+        [
+            ["plain", 32],
+            ["plain", 4],
+            ["plain", 16],
+        ],
+    ],
+    [
+        3,
+        [
+            ["plain", 28],
+            ["plain", 4],
+            ["plain", 6],
+            ["string", 30],
+            ["plain", 6],
+        ],
+    ],
+    [2, [["plain", 8]]],
+    [
+        1,
+        [
+            ["keyword", 16],
+            ["plain", 4],
+        ],
+    ],
+    [0, [["plain", 6]]],
+];
+const CURSOR = 6;
+const CODE_X = 138;
+const INDENT = 12;
+const GAP = 3;
+const TOP = 40;
+const PITCH = 12;
+const ADDED = [4, 5, 6, 7];
+const CHANGED = [1];
+
+// What the hover types after the cursor, then the rest of the match it accepts.
+const TYPED = 14;
+const ACCEPTED = [40, 8];
+const MENU = [
+    { kind: "function", label: 56, detail: 20 },
+    { kind: "keyword", label: 48, detail: 16 },
+    { kind: "string", label: 62, detail: 22 },
+    { kind: "number", label: 40, detail: 18 },
+] as const;
+const MENU_PITCH = 12;
+
+const rowY = (row: number): number => TOP + row * PITCH;
+const treeY = (row: number): number => TREE_TOP + row * TREE_PITCH;
+
+/** Indent guides: at each level, one line beside every run of rows nested deeper than it. */
+function guides(depths: readonly number[]): { level: number; first: number; last: number }[] {
+    const runs: { level: number; first: number; last: number }[] = [];
+    for (let level = 0; level < Math.max(...depths); level++) {
+        for (let row = 0; row < depths.length; row++) {
+            if (itemAt(depths, row) <= level) continue;
+            const first = row;
+            while (row + 1 < depths.length && itemAt(depths, row + 1) > level) row++;
+            runs.push({ level, first, last: row });
+        }
+    }
+    return runs;
+}
+
+const code = CODE.map(([indent, tokens], row) => {
+    let x = CODE_X + indent * INDENT;
+    const placed = tokens.map(([kind, width]) => {
+        const token = { kind, width, x };
         x += width + GAP;
         return token;
     });
-    return { y: TOP + i * PITCH, tokens: placed, distance: Math.abs(i - CURSOR_LINE) };
+    return { y: rowY(row), tokens: placed, end: x - GAP, distance: Math.abs(row - CURSOR) };
 });
-const cursorY = TOP + CURSOR_LINE * PITCH;
-const typed = lines[CURSOR_LINE]?.tokens.at(-1);
+const cursorIndent = itemAt(CODE, CURSOR)[0];
+const codeGuides = guides(CODE.map(([indent]) => indent)).map((run) => ({
+    ...run,
+    scope: run.level === cursorIndent - 1 && run.first <= CURSOR && CURSOR <= run.last,
+}));
+const treeGuides = guides(TREE.map(([depth]) => depth));
+
+const cursorRow = itemAt(code, CURSOR);
+const typedX = cursorRow.end + 0.5;
+const acceptedWidth = ACCEPTED.reduce((sum, width) => sum + width + GAP, -GAP);
+const MENU_X = typedX - 5;
+const MENU_Y = cursorRow.y + 8;
 ---
 
-<rect class="window" x="34" y="18" width="332" height="184" rx="9" />
-<rect class="tab active pop" x="42" y="26" width="54" height="12" rx="3" style="--d: 0.1s" />
-<rect class="tab-label active" x="50" y="30.5" width="30" height="3" rx="1.5" />
-<rect class="tab pop" x="100" y="26" width="46" height="12" rx="3" style="--d: 0.15s" />
-<rect class="tab-label" x="108" y="30.5" width="22" height="3" rx="1.5" />
+<rect class="window" x="18" y="12" width="364" height="196" rx="9" />
 
-<rect class="cursorline" x="40" y={cursorY - 6} width="320" height="12" rx="2" />
-{lines.map(({ y, tokens, distance }, i) => (
+<path class="tree-root pop" d="M26 18.5h3.2l1.4 1.5h4.4v5.5h-9z" style="--d: 0.1s" />
+<rect class="tree-title grow-x" x="38" y="20" width="44" height="4" rx="2" style="--d: 0.15s" />
+<rect class="tree-current" x="19" y={treeY(OPEN_FILE) - 6} width="83" height="12" />
+{treeGuides.map(({ level, first, last }) => (
+    <line
+        class="guide"
+        x1={TREE_X + level * TREE_INDENT + 3}
+        x2={TREE_X + level * TREE_INDENT + 3}
+        y1={treeY(first) - 5}
+        y2={treeY(last) + 5}
+    />
+))}
+{TREE.map(([depth, kind, width], row) => {
+    const x = TREE_X + depth * TREE_INDENT;
+    const y = treeY(row);
+    return (
+        <>
+            {kind === "folder" ? (
+                <>
+                    <path class="fold" d={`M${x - 6} ${y - 1.5}l2.2 2.2 2.2-2.2`} />
+                    <path
+                        class="folder pop"
+                        d={`M${x} ${y - 3.5}h3.2l1.4 1.5h4.4v5.5h-9z`}
+                        style={`--d: ${0.15 + row * 0.04}s`}
+                    />
+                </>
+            ) : (
+                <circle
+                    class:list={["file pop", kind]}
+                    cx={x + 3.5}
+                    cy={y}
+                    r="2.4"
+                    style={`--d: ${0.15 + row * 0.04}s`}
+                />
+            )}
+            <rect
+                class:list={["tree-name grow-x", { folder: kind === "folder", open: row === OPEN_FILE }]}
+                x={x + 12}
+                y={y - 2}
+                width={width}
+                height="4"
+                rx="2"
+                style={`--d: ${0.2 + row * 0.04}s`}
+            />
+        </>
+    );
+})}
+<line class="split" x1="102" x2="102" y1="12" y2="186" />
+
+<path class="tabline" d="M102 12H373A9 9 0 0 1 382 21V30H102Z" />
+<rect class="tab active" x="106" y="15" width="78" height="15" />
+<rect class="tab-indicator" x="106" y="15" width="2" height="15" />
+<circle class="file lua" cx="117" cy="22.5" r="2.4" />
+<rect class="tab-name active" x="123" y="20.5" width="40" height="4" rx="2" />
+<path class="tab-close saved loop" d="M171 20l5 5m0-5l-5 5" />
+<circle class="modified loop" cx="173.5" cy="22.5" r="2.2" />
+<circle class="file lua faint" cx="198" cy="22.5" r="2.4" />
+<rect class="tab-name" x="204" y="20.5" width="30" height="4" rx="2" />
+
+<rect class="cursorline" x="103" y={cursorRow.y - 6} width="278" height="12" />
+{codeGuides.map(({ level, first, last, scope }) => (
+    <line
+        class:list={["guide", { scope }]}
+        x1={CODE_X + level * INDENT + 1}
+        x2={CODE_X + level * INDENT + 1}
+        y1={rowY(first) - 6}
+        y2={rowY(last) + 6}
+    />
+))}
+{ADDED.map((row) => (
+    <rect class="sign added" x="106" y={rowY(row) - 5} width="2.5" height="10" rx="1" />
+))}
+{CHANGED.map((row) => (
+    <rect class="sign changed" x="106" y={rowY(row) - 5} width="2.5" height="10" rx="1" />
+))}
+{code.map(({ y, tokens, distance }, row) => (
     <>
         <rect
-            class:list={["gutter", { current: distance === 0 }]}
-            x={distance === 0 ? 50 : 54}
-            y={y - 2.5}
-            width={distance === 0 ? 8 : 4}
-            height="5"
+            class:list={["line-number", { current: distance === 0 }]}
+            x={distance === 0 ? 120 : distance > 9 ? 121 : 124}
+            y={y - 2}
+            width={distance === 0 ? 8 : distance > 9 ? 7 : 4}
+            height="4"
             rx="1.5"
         />
-        {tokens.map(({ x, width, kind }, t) =>
-            i === CURSOR_LINE && t === tokens.length - 1 ? (
-                <rect
-                    class={`token ${kind} typed loop fade`}
-                    x={x}
-                    y={y - 2.5}
-                    width={width}
-                    height="5"
-                    rx="2.5"
-                    style="--d: 0.6s"
-                />
-            ) : (
-                <rect
-                    class={`token ${kind} grow-x`}
-                    x={x}
-                    y={y - 2.5}
-                    width={width}
-                    height="5"
-                    rx="2.5"
-                    style={`--d: ${0.1 + i * 0.05}s`}
-                />
-            ),
-        )}
+        {tokens.map(({ kind, width, x }) => (
+            <rect
+                class:list={["token grow-x", kind]}
+                x={x}
+                y={y - 2.25}
+                width={width}
+                height="4.5"
+                rx="2.25"
+                style={`--d: ${0.2 + row * 0.04}s`}
+            />
+        ))}
     </>
 ))}
-{typed && (
-    <g class="caret loop" style={`--typed: ${typed.width + GAP}px`}>
-        <rect class="block blink loop" x={typed.x + typed.width + 1.5} y={cursorY - 5.5} width="6" height="11" rx="1" />
-    </g>
-)}
 
-<rect class="statusline" x="42" y="181" width="316" height="13" rx="3" />
-<rect class="mode loop" x="42" y="181" width="34" height="13" rx="3" />
-<rect class="status-item" x="84" y="185" width="44" height="5" rx="2.5" />
-<rect class="status-item branch" x="134" y="185" width="24" height="5" rx="2.5" />
-<rect class="status-item" x="318" y="185" width="32" height="5" rx="2.5" />
+<rect class="token function typed loop" x={typedX} y={cursorRow.y - 2.25} width={TYPED} height="4.5" rx="2.25" />
+<g class="accepted loop">
+    <rect
+        class="token function"
+        x={typedX + TYPED}
+        y={cursorRow.y - 2.25}
+        width={itemAt(ACCEPTED, 0)}
+        height="4.5"
+        rx="2.25"
+    />
+    <rect
+        class="token plain"
+        x={typedX + TYPED + itemAt(ACCEPTED, 0) + GAP}
+        y={cursorRow.y - 2.25}
+        width={itemAt(ACCEPTED, 1)}
+        height="4.5"
+        rx="2.25"
+    />
+</g>
+<g class="caret loop" style={`--typed: ${TYPED}px; --accepted: ${acceptedWidth}px`}>
+    <g class="blink loop">
+        <rect class="caret-block loop" x={typedX} y={cursorRow.y - 5.5} width="6" height="11" rx="1" />
+        <rect class="caret-bar loop" x={typedX} y={cursorRow.y - 5.5} width="1.8" height="11" rx="0.9" />
+    </g>
+</g>
+
+<g class="menu loop">
+    <rect class="menu-shadow" x={MENU_X + 2} y={MENU_Y + 3} width="120" height={MENU.length * MENU_PITCH + 4} rx="3" />
+    <rect class="menu-box" x={MENU_X} y={MENU_Y} width="120" height={MENU.length * MENU_PITCH + 4} rx="3" />
+    <rect
+        class="menu-pick loop"
+        x={MENU_X + 2}
+        y={MENU_Y + 2}
+        width="116"
+        height={MENU_PITCH}
+        rx="2"
+        style={`--pitch: ${MENU_PITCH}px`}
+    />
+    {MENU.map(({ kind, label, detail }, i) => {
+        const y = MENU_Y + 2 + MENU_PITCH / 2 + i * MENU_PITCH;
+        return (
+            <>
+                <rect class:list={["kind", kind]} x={MENU_X + 6} y={y - 3.5} width="7" height="7" rx="1.5" />
+                <rect class="label" x={MENU_X + 18} y={y - 2} width={label} height="4" rx="2" />
+                <rect class="match" x={MENU_X + 18} y={y - 2} width={TYPED} height="4" rx="2" />
+                <rect class="detail" x={MENU_X + 114 - detail} y={y - 1.5} width={detail} height="3" rx="1.5" />
+            </>
+        );
+    })}
+</g>
+
+<rect class="statusline" x="19" y="188" width="362" height="14" />
+<path class="section-b" d="M58 188H106L112 195L106 202H58Z" />
+<path class="mode loop" d="M19 188H58L64 195L58 202H19Z" />
+<rect class="on-mode" x="27" y="193" width="22" height="4" rx="2" />
+<circle class="branch" cx="72" cy="195" r="2.2" />
+<rect class="branch-name" x="78" y="193.25" width="22" height="3.5" rx="1.75" />
+<circle class="file lua" cx="122" cy="195" r="2.4" />
+<rect class="status-name" x="128" y="193" width="44" height="4" rx="2" />
+<circle class="modified loop" cx="178" cy="195" r="2" />
+<circle class="diagnostic error" cx="196" cy="195" r="2" />
+<rect class="status-item" x="200.5" y="193.5" width="5" height="3" rx="1.5" />
+<circle class="diagnostic warn" cx="214" cy="195" r="2" />
+<rect class="status-item" x="218.5" y="193.5" width="5" height="3" rx="1.5" />
+<circle class="file lua" cx="284" cy="195" r="2.4" />
+<rect class="status-item" x="290" y="193.5" width="14" height="3" rx="1.5" />
+<path class="section-b" d="M308 195L314 188H346V202H314Z" />
+<rect class="status-item" x="320" y="193.5" width="16" height="3" rx="1.5" />
+<path class="mode loop" d="M340 195L346 188H381V202H346Z" />
+<rect class="on-mode" x="352" y="193" width="20" height="4" rx="2" />
 
 <style>
     .window {
@@ -148,103 +345,325 @@ const typed = lines[CURSOR_LINE]?.tokens.at(-1);
         stroke-width: 1.5;
     }
 
-    .tab {
-        fill: var(--text-muted);
-        opacity: 0.08;
+    .split {
+        stroke: var(--border);
     }
 
-    .tab.active {
-        fill: var(--tint);
-        opacity: 0.2;
-    }
-
-    .tab-label {
-        fill: var(--text-muted);
-        opacity: 0.4;
-    }
-
-    .tab-label.active {
-        fill: var(--tint);
-        opacity: 0.9;
-    }
-
-    .cursorline {
-        fill: var(--tint);
-        opacity: 0.1;
-    }
-
-    .gutter {
-        fill: var(--text-muted);
-        opacity: 0.35;
-    }
-
-    .gutter.current {
+    .tree-root,
+    .folder {
         fill: var(--honey);
-        opacity: 1;
     }
 
-    .keyword {
+    .tree-title {
+        fill: var(--accent);
+        opacity: 0.7;
+    }
+
+    .tree-current {
+        fill: var(--tint);
+        opacity: 0.14;
+    }
+
+    .fold {
+        fill: none;
+        stroke: var(--text-muted);
+        stroke-width: 1.1;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .file.lua {
         fill: var(--accent);
     }
 
-    .function {
-        fill: var(--rose);
-    }
-
-    .string {
-        fill: var(--mint);
-    }
-
-    .number {
+    .file.json {
         fill: var(--honey);
     }
 
-    .plain {
+    .file.doc {
+        fill: var(--mint);
+    }
+
+    .file.faint {
+        opacity: 0.5;
+    }
+
+    .tree-name {
         fill: var(--text-muted);
         opacity: 0.55;
     }
 
-    .typed {
-        transform-box: fill-box;
-        transform-origin: left center;
+    .tree-name.folder {
+        fill: var(--accent);
+        opacity: 0.8;
     }
 
-    .block {
+    .tree-name.open {
+        fill: var(--tint);
+        opacity: 1;
+    }
+
+    .guide {
+        stroke: var(--text-muted);
+        stroke-opacity: 0.22;
+    }
+
+    .guide.scope {
+        stroke: var(--tint);
+        stroke-opacity: 0.9;
+        stroke-width: 1.2;
+    }
+
+    .tabline {
+        fill: var(--surface-2);
+    }
+
+    .tab.active {
+        fill: var(--surface);
+    }
+
+    .tab-indicator {
+        fill: var(--tint);
+    }
+
+    .tab-name {
+        fill: var(--text-muted);
+        opacity: 0.4;
+    }
+
+    .tab-name.active {
+        opacity: 0.8;
+    }
+
+    .tab-close {
+        fill: none;
+        stroke: var(--text-muted);
+        stroke-width: 1.2;
+        stroke-linecap: round;
+    }
+
+    .modified {
+        fill: var(--honey);
+        opacity: 0;
+    }
+
+    .cursorline {
+        fill: var(--tint);
+        opacity: 0.08;
+    }
+
+    .sign.added {
+        fill: var(--mint);
+    }
+
+    .sign.changed {
+        fill: var(--honey);
+    }
+
+    .line-number {
+        fill: var(--text-muted);
+        opacity: 0.35;
+    }
+
+    .line-number.current {
+        fill: var(--honey);
+        opacity: 1;
+    }
+
+    .token.keyword {
+        fill: var(--accent);
+    }
+
+    .token.function {
+        fill: var(--rose);
+    }
+
+    .token.string {
+        fill: var(--mint);
+    }
+
+    .token.number {
+        fill: var(--honey);
+    }
+
+    .token.plain {
+        fill: var(--text-muted);
+        opacity: 0.55;
+    }
+
+    .typed,
+    .accepted {
+        transform-box: fill-box;
+        transform-origin: left center;
+        transform: scaleX(0);
+    }
+
+    .caret-block {
         fill: var(--text);
         opacity: 0.8;
+    }
+
+    .caret-bar {
+        fill: var(--text);
+        opacity: 0;
+    }
+
+    .menu {
+        opacity: 0;
+    }
+
+    .menu-shadow {
+        fill: var(--text);
+        opacity: 0.08;
+    }
+
+    .menu-box {
+        fill: var(--surface);
+        stroke: var(--border);
+    }
+
+    .menu-pick {
+        fill: var(--tint);
+        opacity: 0.2;
+    }
+
+    .kind {
+        opacity: 0.85;
+    }
+
+    .kind.function {
+        fill: var(--rose);
+    }
+
+    .kind.keyword {
+        fill: var(--accent);
+    }
+
+    .kind.string {
+        fill: var(--mint);
+    }
+
+    .kind.number {
+        fill: var(--honey);
+    }
+
+    .label {
+        fill: var(--text-muted);
+        opacity: 0.6;
+    }
+
+    /* The letters typed so far, matched at the start of each entry. */
+    .match {
+        fill: var(--tint);
+    }
+
+    .detail {
+        fill: var(--text-muted);
+        opacity: 0.3;
     }
 
     .statusline {
         fill: var(--surface-2);
     }
 
+    .section-b {
+        fill: color-mix(in srgb, var(--text-muted) 18%, var(--surface-2));
+    }
+
     .mode {
         fill: var(--accent);
     }
 
+    .on-mode {
+        fill: var(--surface);
+        opacity: 0.85;
+    }
+
+    .branch {
+        fill: none;
+        stroke: var(--mint);
+        stroke-width: 1.3;
+    }
+
+    .branch-name {
+        fill: var(--mint);
+        opacity: 0.8;
+    }
+
+    .status-name,
     .status-item {
         fill: var(--text-muted);
-        opacity: 0.45;
+        opacity: 0.55;
     }
 
-    .status-item.branch {
-        fill: var(--tint);
-        opacity: 0.7;
+    .diagnostic.error {
+        fill: var(--rose);
     }
 
-    /* Change the word under the cursor: it clears, then retypes a letter at a
-       time in insert mode (the statusline's mode turns green) and returns to normal. */
+    .diagnostic.warn {
+        fill: var(--honey);
+    }
+
+    /* One 6s timeline, as percentages of it:
+       10%   insert mode; three letters typed one at a time
+       25%   the completion menu opens on its first match
+       41%   Tab moves to the second match, 53% to the third
+       64%   accepted: the rest of the match is inserted and the menu closes
+       71%   Esc back to normal mode
+       92%   undo: the line returns to how it started */
     @media (prefers-reduced-motion: no-preference) {
+        .typed,
+        .accepted,
+        .caret,
+        .caret-block,
+        .caret-bar,
+        .mode,
+        .modified,
+        .saved,
+        .menu,
+        .menu-pick {
+            animation-duration: 6s;
+            animation-iteration-count: infinite;
+        }
+
         .typed {
-            animation: editor-type 3.2s infinite;
+            animation-name: editor-type;
+        }
+
+        .accepted {
+            animation-name: editor-accept;
         }
 
         .caret {
-            animation: editor-caret 3.2s infinite;
+            animation-name: editor-caret;
+        }
+
+        .caret-block {
+            animation-name: editor-normal;
+        }
+
+        .caret-bar {
+            animation-name: editor-insert;
         }
 
         .mode {
-            animation: editor-mode 3.2s infinite;
+            animation-name: editor-mode;
+        }
+
+        .modified {
+            animation-name: editor-modified;
+        }
+
+        .saved {
+            animation-name: editor-saved;
+        }
+
+        .menu {
+            animation-name: editor-menu;
+        }
+
+        .menu-pick {
+            animation-name: editor-pick;
         }
 
         .blink {
@@ -253,44 +672,150 @@ const typed = lines[CURSOR_LINE]?.tokens.at(-1);
 
         @keyframes editor-type {
             0%,
-            12% {
-                transform: scaleX(1);
-            }
-            14% {
+            10% {
                 transform: scaleX(0);
-                animation-timing-function: steps(4, end);
+                animation-timing-function: steps(3, end);
             }
-            50%,
-            100% {
+            22%,
+            92% {
                 transform: scaleX(1);
+            }
+            94%,
+            100% {
+                transform: scaleX(0);
+            }
+        }
+
+        @keyframes editor-accept {
+            0%,
+            63% {
+                transform: scaleX(0);
+            }
+            64%,
+            92% {
+                transform: scaleX(1);
+            }
+            94%,
+            100% {
+                transform: scaleX(0);
             }
         }
 
         @keyframes editor-caret {
             0%,
-            12% {
+            10% {
                 transform: translateX(0);
+                animation-timing-function: steps(3, end);
             }
-            14% {
-                transform: translateX(calc(-1 * var(--typed)));
-                animation-timing-function: steps(4, end);
+            22%,
+            63% {
+                transform: translateX(var(--typed));
             }
-            50%,
+            64%,
+            92% {
+                transform: translateX(calc(var(--typed) + var(--accepted)));
+            }
+            94%,
             100% {
                 transform: translateX(0);
             }
         }
 
+        @keyframes editor-normal {
+            0%,
+            9%,
+            71%,
+            100% {
+                opacity: 0.8;
+            }
+            10%,
+            70% {
+                opacity: 0;
+            }
+        }
+
+        @keyframes editor-insert {
+            0%,
+            9%,
+            71%,
+            100% {
+                opacity: 0;
+            }
+            10%,
+            70% {
+                opacity: 0.8;
+            }
+        }
+
         @keyframes editor-mode {
             0%,
-            12%,
-            52%,
+            9%,
+            71%,
             100% {
                 fill: var(--accent);
             }
-            14%,
-            50% {
+            10%,
+            70% {
                 fill: var(--mint);
+            }
+        }
+
+        @keyframes editor-modified {
+            0%,
+            11%,
+            95%,
+            100% {
+                opacity: 0;
+            }
+            12%,
+            94% {
+                opacity: 1;
+            }
+        }
+
+        @keyframes editor-saved {
+            0%,
+            11%,
+            95%,
+            100% {
+                opacity: 1;
+            }
+            12%,
+            94% {
+                opacity: 0;
+            }
+        }
+
+        @keyframes editor-menu {
+            0%,
+            23% {
+                opacity: 0;
+                transform: translateY(-3px);
+            }
+            25%,
+            62% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+            64%,
+            100% {
+                opacity: 0;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes editor-pick {
+            0%,
+            39% {
+                transform: translateY(0);
+            }
+            41%,
+            51% {
+                transform: translateY(var(--pitch));
+            }
+            53%,
+            100% {
+                transform: translateY(calc(var(--pitch) * 2));
             }
         }
 
