@@ -11,10 +11,10 @@ export interface Project {
 
 export const PROJECTS = [
     {
-        languages: "NextJS, Supabase, Chakra UI, TypeScript",
+        languages: "NextJS, SQLite, Bun, TypeScript",
         title: "Munchy",
         description:
-            "A full-featured app that helps you log meals, track nutrition, and generate insights into your eating. Munchy features an AI agent for quick meal logging and assistance and integrates with the USDA FoodData Central and OpenFoodFacts APIs.",
+            "A local-first nutrition tracker designed for logging meals at hyperspeed. Munchy runs an on-device SQLite database with optional Google Drive sync, and supports FatSecret food search, barcode scanning, recipes, and detailed nutrition insights.",
         link: "https://github.com/naowalrahman/munchy",
     },
     {
