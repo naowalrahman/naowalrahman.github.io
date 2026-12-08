@@ -4,9 +4,6 @@
     <loc>https://naowalrahman.com/</loc>
   </url>
   <url>
-    <loc>https://naowalrahman.com/projects/</loc>
-  </url>
-  <url>
     <loc>https://naowalrahman.com/blog/</loc>
   </url>
   <url>
@@ -14,5 +11,8 @@
   </url>
   <url>
     <loc>https://naowalrahman.com/blog/wsb-vision/</loc>
+  </url>
+  <url>
+    <loc>https://naowalrahman.com/projects/</loc>
   </url>
 </urlset>
