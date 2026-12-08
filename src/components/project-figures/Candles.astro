@@ -1,0 +1,136 @@
+---
+// MALET: a random-walk price as candlesticks, its moving average, and the
+// model's forecast running past "now" inside a widening confidence cone.
+import { type Point, itemAt, polyline, round, seeded, spline } from "./svg";
+
+const LEFT = 26;
+const NOW = 292;
+const RIGHT = 376;
+const TOP = 28;
+const BOTTOM = 192;
+const COUNT = 20;
+const FORECAST_STEPS = 4;
+
+const random = seeded(3);
+let price = 100;
+const candles = Array.from({ length: COUNT }, (_, i) => {
+    const open = price;
+    price = open + 1.2 + 4.5 * Math.sin(i / 2.6) + (random() - 0.5) * 6;
+    return {
+        open,
+        close: price,
+        high: Math.max(open, price) + 1 + random() * 3,
+        low: Math.min(open, price) - 1 - random() * 3,
+    };
+});
+
+const averages = candles.map((_, i) => {
+    const window = candles.slice(Math.max(0, i - 2), i + 1);
+    return window.reduce((sum, candle) => sum + candle.close, 0) / window.length;
+});
+const lastAverage = itemAt(averages, COUNT - 1);
+const slope = (lastAverage - itemAt(averages, COUNT - 5)) / 4;
+const forecast = Array.from({ length: FORECAST_STEPS + 1 }, (_, k) => ({
+    mid: lastAverage + slope * k * 1.6,
+    spread: k * 2.6,
+}));
+
+const prices = [
+    ...candles.flatMap(({ high, low }) => [high, low]),
+    ...forecast.flatMap(({ mid, spread }) => [mid + spread, mid - spread]),
+];
+const min = Math.min(...prices);
+const max = Math.max(...prices);
+const y = (value: number): number => round(BOTTOM - ((value - min) / (max - min)) * (BOTTOM - TOP));
+
+const step = (NOW - 8 - LEFT) / COUNT;
+const candleX = (i: number): number => round(LEFT + step * (i + 0.5));
+const lastX = candleX(COUNT - 1);
+const forecastX = (k: number): number => lastX + ((RIGHT - lastX) * k) / FORECAST_STEPS;
+
+const average = spline(averages.map((value, i): Point => [candleX(i), y(value)]));
+const forecastLine = polyline(forecast.map(({ mid }, k): Point => [forecastX(k), y(mid)]));
+const cone = `${polyline([
+    ...forecast.map(({ mid, spread }, k): Point => [forecastX(k), y(mid + spread)]),
+    ...forecast.map(({ mid, spread }, k): Point => [forecastX(k), y(mid - spread)]).reverse(),
+])}Z`;
+const tip = itemAt(forecast, FORECAST_STEPS);
+const gridLines = [0, 1, 2, 3].map((q) => round(TOP + ((BOTTOM - TOP) * q) / 3));
+---
+
+{gridLines.map((gy) => (
+    <line class="grid" x1={LEFT - 6} x2={RIGHT + 6} y1={gy} y2={gy} />
+))}
+<line class="now" x1={lastX + step / 2 + 2} x2={lastX + step / 2 + 2} y1={TOP - 12} y2={BOTTOM + 10} />
+
+{candles.map(({ open, close, high, low }, i) => (
+    <g class:list={["grow-y", close >= open ? "up" : "down"]} style={`--d: ${i * 0.035}s`}>
+        <line class="wick" x1={candleX(i)} x2={candleX(i)} y1={y(high)} y2={y(low)} />
+        <rect
+            x={round(candleX(i) - 3.25)}
+            y={y(Math.max(open, close))}
+            width="6.5"
+            height={Math.max(1.5, round(Math.abs(y(open) - y(close))))}
+            rx="1"
+        />
+    </g>
+))}
+
+<path class="cone grow-x" d={cone} style="--d: 1s" />
+<path class="average draw" d={average} pathLength="1" style="--d: 0.3s" />
+<path class="forecast march loop fade" d={forecastLine} style="--d: 1.1s" />
+<g class="pop" style="--d: 1.3s">
+    <circle class="tip" cx={forecastX(FORECAST_STEPS)} cy={y(tip.mid)} r="3.5" />
+    <circle class="tip-ring ping loop" cx={forecastX(FORECAST_STEPS)} cy={y(tip.mid)} r="3.5" />
+</g>
+
+<style>
+    .grid {
+        stroke: var(--border);
+        stroke-dasharray: 2 4;
+    }
+
+    .now {
+        stroke: var(--text-muted);
+        stroke-opacity: 0.55;
+        stroke-dasharray: 3 3;
+    }
+
+    .up {
+        fill: var(--mint);
+        stroke: var(--mint);
+    }
+
+    .down {
+        fill: var(--rose);
+        stroke: var(--rose);
+    }
+
+    .wick {
+        stroke-width: 1.2;
+    }
+
+    .average,
+    .forecast {
+        fill: none;
+        stroke: var(--accent);
+        stroke-width: 1.8;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .cone {
+        fill: var(--accent);
+        opacity: 0.14;
+    }
+
+    .tip {
+        fill: var(--accent);
+    }
+
+    .tip-ring {
+        fill: none;
+        stroke: var(--accent);
+        stroke-width: 1.4;
+    }
+</style>

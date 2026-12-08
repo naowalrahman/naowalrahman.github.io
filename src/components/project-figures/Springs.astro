@@ -1,0 +1,220 @@
+---
+// Soft body: point masses joined by springs, settled on the ground under
+// gravity. Coils hold the outline, struts and shear springs the inside.
+// Hovering makes it hop: squash, stretch, land and wobble back to rest.
+import { type Point, itemAt, polyline, round } from "./svg";
+
+const COLS = 6;
+const ROWS = 4;
+const GROUND = 184;
+
+// Row 0 is the bottom. The body sags wider at its foot and domes on top.
+const nodes = Array.from({ length: ROWS }, (_, j) =>
+    Array.from({ length: COLS }, (_, i): Point => {
+        const u = (2 * i) / (COLS - 1) - 1;
+        const v = j / (ROWS - 1);
+        return [round(200 + u * 80 * (1 + 0.12 * (1 - v))), round(GROUND - 4 - v * 90 - (1 - u * u) * 8 * v)];
+    }),
+);
+const node = (i: number, j: number): Point => itemAt(itemAt(nodes, j), i);
+
+/** A coil spring between two masses: straight leads either side of a zigzag. */
+function coil([x1, y1]: Point, [x2, y2]: Point): string {
+    const dx = x2 - x1;
+    const dy = y2 - y1;
+    const length = Math.hypot(dx, dy);
+    const TURNS = 5;
+    const points: Point[] = [[x1, y1]];
+    for (let k = 0; k <= TURNS; k++) {
+        const along = 0.2 + (0.6 * k) / TURNS;
+        const side = k === 0 || k === TURNS ? 0 : k % 2 ? 2.8 : -2.8;
+        points.push([x1 + dx * along - (dy / length) * side, y1 + dy * along + (dx / length) * side]);
+    }
+    points.push([x2, y2]);
+    return polyline(points);
+}
+
+const coils: string[] = [];
+const struts: string[] = [];
+const shears: string[] = [];
+for (let j = 0; j < ROWS; j++) {
+    for (let i = 0; i < COLS; i++) {
+        const here = node(i, j);
+        if (i + 1 < COLS) {
+            const right = node(i + 1, j);
+            if (j === 0 || j === ROWS - 1) coils.push(coil(here, right));
+            else struts.push(polyline([here, right]));
+        }
+        if (j + 1 < ROWS) {
+            const above = node(i, j + 1);
+            if (i === 0 || i === COLS - 1) coils.push(coil(here, above));
+            else struts.push(polyline([here, above]));
+        }
+        if (i + 1 < COLS && j + 1 < ROWS) {
+            shears.push(polyline([here, node(i + 1, j + 1)]), polyline([node(i + 1, j), node(i, j + 1)]));
+        }
+    }
+}
+
+const outline = `${polyline([
+    ...itemAt(nodes, 0),
+    ...nodes.map((row) => itemAt(row, COLS - 1)).slice(1),
+    ...[...itemAt(nodes, ROWS - 1)].reverse().slice(1),
+    ...nodes
+        .map((row) => itemAt(row, 0))
+        .reverse()
+        .slice(1, -1),
+])}Z`;
+const hatches = Array.from({ length: 22 }, (_, k) => 78 + k * 12);
+---
+
+<path class="gravity draw" d="M62 34V76M56 69L62 76L68 69" pathLength="1" style="--d: 0.9s" />
+<line class="ground" x1="64" x2="336" y1={GROUND} y2={GROUND} />
+{hatches.map((x) => (
+    <line class="hatch" x1={x} x2={x - 7} y1={GROUND} y2={GROUND + 8} />
+))}
+<ellipse class="shadow loop" cx="200" cy={GROUND} rx="94" ry="3.5" />
+
+<g class="jelly loop">
+    <path class="flesh fade" d={outline} style="--d: 0.6s" />
+    {shears.map((d) => (
+        <path class="shear draw" d={d} pathLength="1" style="--d: 0.4s" />
+    ))}
+    {struts.map((d) => (
+        <path class="strut draw" d={d} pathLength="1" style="--d: 0.25s" />
+    ))}
+    {coils.map((d) => (
+        <path class="coil draw" d={d} pathLength="1" style="--d: 0.1s" />
+    ))}
+    {nodes.flatMap((row, j) =>
+        row.map(([x, y], i) => (
+            <circle class="mass pop" cx={x} cy={y} r="3.2" style={`--d: ${round(0.15 + (i + j) * 0.05)}s`} />
+        )),
+    )}
+</g>
+
+<style>
+    .gravity {
+        fill: none;
+        stroke: var(--text-muted);
+        stroke-width: 1.5;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .ground {
+        stroke: var(--text-muted);
+        stroke-opacity: 0.6;
+        stroke-width: 1.2;
+    }
+
+    .hatch {
+        stroke: var(--text-muted);
+        stroke-opacity: 0.3;
+    }
+
+    .shadow {
+        fill: var(--text);
+        opacity: 0.08;
+        transform-box: fill-box;
+        transform-origin: center;
+    }
+
+    .jelly {
+        transform-box: fill-box;
+        transform-origin: 50% 100%;
+    }
+
+    .flesh {
+        fill: var(--tint);
+        opacity: 0.12;
+    }
+
+    .coil,
+    .strut,
+    .shear {
+        fill: none;
+        stroke: var(--tint);
+        stroke-linejoin: round;
+    }
+
+    .coil {
+        stroke-width: 1.3;
+    }
+
+    .strut {
+        stroke-opacity: 0.5;
+    }
+
+    .shear {
+        stroke-opacity: 0.22;
+        stroke-width: 0.8;
+    }
+
+    .mass {
+        fill: var(--surface);
+        stroke: var(--tint);
+        stroke-width: 1.4;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .jelly {
+            animation: springs-hop 1.8s infinite;
+        }
+
+        .shadow {
+            animation: springs-shadow 1.8s infinite;
+        }
+
+        @keyframes springs-hop {
+            0% {
+                transform: translateY(0) scale(1, 1);
+                animation-timing-function: ease-out;
+            }
+            10% {
+                transform: translateY(0) scale(1.12, 0.84);
+                animation-timing-function: ease-out;
+            }
+            32% {
+                transform: translateY(-42px) scale(0.94, 1.08);
+                animation-timing-function: ease-in;
+            }
+            52% {
+                transform: translateY(0) scale(0.96, 1.05);
+                animation-timing-function: ease-out;
+            }
+            60% {
+                transform: translateY(0) scale(1.16, 0.8);
+                animation-timing-function: ease-in-out;
+            }
+            70% {
+                transform: translateY(0) scale(0.95, 1.06);
+            }
+            80% {
+                transform: translateY(0) scale(1.04, 0.97);
+            }
+            90%,
+            100% {
+                transform: translateY(0) scale(1, 1);
+            }
+        }
+
+        @keyframes springs-shadow {
+            0%,
+            10%,
+            52%,
+            70%,
+            100% {
+                transform: scaleX(1);
+                opacity: 0.08;
+            }
+            32% {
+                transform: scaleX(0.6);
+                opacity: 0.04;
+            }
+            60% {
+                transform: scaleX(1.14);
+            }
+        }
+    }
+</style>

@@ -1,0 +1,224 @@
+---
+// UFM: a terminal window holding a file tree, with a status bar at the foot.
+// Hovering walks the selection down the tree.
+import { itemAt } from "./svg";
+
+const ENTRIES = [
+    { depth: 0, folder: true, name: 48 },
+    { depth: 1, folder: true, name: 26 },
+    { depth: 2, folder: false, name: 40, size: 16 },
+    { depth: 2, folder: false, name: 30, size: 12 },
+    { depth: 2, folder: false, name: 54, size: 20 },
+    { depth: 1, folder: true, name: 36 },
+    { depth: 2, folder: false, name: 44, size: 14 },
+    { depth: 0, folder: false, name: 32, size: 10 },
+];
+const ROW = 58;
+const PITCH = 15;
+const LEFT = 58;
+const INDENT = 16;
+
+const rows = ENTRIES.map((entry, i) => {
+    const y = ROW + i * PITCH;
+    const x = LEFT + entry.depth * INDENT;
+    // Branch from the nearest folder above at the parent's depth.
+    let parent = i - 1;
+    while (parent >= 0 && itemAt(ENTRIES, parent).depth >= entry.depth) parent--;
+    const branch =
+        entry.depth > 0 && parent >= 0 ? `M${x - INDENT + 3.5} ${ROW + parent * PITCH + 6}V${y}H${x - 3}` : undefined;
+    return { ...entry, x, y, branch };
+});
+---
+
+<rect class="window" x="38" y="18" width="324" height="184" rx="9" />
+<line class="divider" x1="38" x2="362" y1="40" y2="40" />
+{["var(--rose)", "var(--honey)", "var(--mint)"].map((color, i) => (
+    <circle class="light pop" cx={54 + i * 12} cy="29" r="3.5" style={`--light: ${color}; --d: ${0.1 + i * 0.06}s`} />
+))}
+<rect class="title" x="178" y="27.5" width="44" height="3" rx="1.5" />
+
+<rect class="selection loop" x="46" y={ROW - 7} width="308" height="14" rx="3" style={`--pitch: ${PITCH}px`} />
+<g class="branches">
+    {rows.map(
+        ({ branch }, i) =>
+            branch && <path class="branch draw" d={branch} pathLength="1" style={`--d: ${0.2 + i * 0.06}s`} />,
+    )}
+</g>
+{rows.map(({ x, y, folder, name, size }, i) => (
+    <>
+        {folder ? (
+            <path
+                class="folder pop"
+                d={`M${x} ${y - 3.5}h3.2l1.4 1.5h3.9v5.5h-8.5z`}
+                style={`--d: ${0.2 + i * 0.06}s`}
+            />
+        ) : (
+            <rect
+                class="file pop"
+                x={x + 1}
+                y={y - 4}
+                width="6.5"
+                height="8"
+                rx="1"
+                style={`--d: ${0.2 + i * 0.06}s`}
+            />
+        )}
+        <rect
+            class:list={["name grow-x", { folder }]}
+            x={x + 13}
+            y={y - 2.25}
+            width={name}
+            height="4.5"
+            rx="2.25"
+            style={`--d: ${0.25 + i * 0.06}s`}
+        />
+        {size && (
+            <rect
+                class="size fade"
+                x={340 - size}
+                y={y - 2.25}
+                width={size}
+                height="4.5"
+                rx="2.25"
+                style={`--d: ${0.5 + i * 0.04}s`}
+            />
+        )}
+    </>
+))}
+
+<rect class="status" x="46" y="177" width="308" height="15" rx="3" />
+<rect class="status-mode" x="52" y="182" width="20" height="5" rx="2.5" />
+<rect class="status-path" x="80" y="182" width="64" height="5" rx="2.5" />
+<rect class="caret blink loop" x="150" y="180" width="5" height="9" rx="1" />
+<rect class="status-path" x="314" y="182" width="32" height="5" rx="2.5" />
+
+<style>
+    .window {
+        fill: var(--surface);
+        stroke: var(--border);
+        stroke-width: 1.5;
+    }
+
+    .divider {
+        stroke: var(--border);
+    }
+
+    .light {
+        fill: var(--light);
+    }
+
+    .title {
+        fill: var(--text-muted);
+        opacity: 0.4;
+    }
+
+    .selection {
+        fill: var(--tint);
+        opacity: 0.16;
+    }
+
+    .branches {
+        opacity: 0.5;
+    }
+
+    .branch {
+        fill: none;
+        stroke: var(--text-muted);
+        stroke-width: 1;
+    }
+
+    .folder {
+        fill: var(--honey);
+    }
+
+    .file {
+        fill: none;
+        stroke: var(--text-muted);
+        stroke-width: 1;
+    }
+
+    .name {
+        fill: var(--text-muted);
+        opacity: 0.6;
+    }
+
+    .name.folder {
+        fill: var(--tint);
+        opacity: 0.85;
+    }
+
+    .size {
+        fill: var(--text-muted);
+        opacity: 0.3;
+    }
+
+    .status {
+        fill: var(--tint);
+        opacity: 0.14;
+    }
+
+    .status-mode,
+    .caret {
+        fill: var(--tint);
+    }
+
+    .status-path {
+        fill: var(--text-muted);
+        opacity: 0.45;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .selection {
+            animation: terminal-select 6s ease-in-out infinite;
+        }
+
+        .blink {
+            animation: terminal-blink 1s steps(1) infinite;
+        }
+
+        /* Down the tree one entry at a time, one stop per entry, then back up to the top. */
+        @keyframes terminal-select {
+            0%,
+            8% {
+                transform: translateY(0);
+            }
+            11%,
+            19% {
+                transform: translateY(calc(var(--pitch) * 1));
+            }
+            22%,
+            30% {
+                transform: translateY(calc(var(--pitch) * 2));
+            }
+            33%,
+            41% {
+                transform: translateY(calc(var(--pitch) * 3));
+            }
+            44%,
+            52% {
+                transform: translateY(calc(var(--pitch) * 4));
+            }
+            55%,
+            63% {
+                transform: translateY(calc(var(--pitch) * 5));
+            }
+            66%,
+            74% {
+                transform: translateY(calc(var(--pitch) * 6));
+            }
+            77%,
+            92% {
+                transform: translateY(calc(var(--pitch) * 7));
+            }
+            100% {
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes terminal-blink {
+            50% {
+                opacity: 0;
+            }
+        }
+    }
+</style>

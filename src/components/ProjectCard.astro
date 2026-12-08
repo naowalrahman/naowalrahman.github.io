@@ -1,5 +1,18 @@
 ---
-import type { Project } from "../data/projects";
+import type { FigureKind, Project } from "../data/projects";
+import Icon from "./Icon.astro";
+import Bids from "./project-figures/Bids.astro";
+import Candles from "./project-figures/Candles.astro";
+import Contours from "./project-figures/Contours.astro";
+import Editor from "./project-figures/Editor.astro";
+import Graph from "./project-figures/Graph.astro";
+import Network from "./project-figures/Network.astro";
+import Rings from "./project-figures/Rings.astro";
+import Springs from "./project-figures/Springs.astro";
+import Swerve from "./project-figures/Swerve.astro";
+import Terminal from "./project-figures/Terminal.astro";
+import Tiles from "./project-figures/Tiles.astro";
+import { HEIGHT, WIDTH } from "./project-figures/svg";
 
 interface Props {
     project: Project;
@@ -7,60 +20,351 @@ interface Props {
     level: 2 | 3;
 }
 
+/* The palette colour each figure's card takes on. */
+const FIGURES = {
+    rings: { Figure: Rings, tint: "var(--honey)" },
+    candles: { Figure: Candles, tint: "var(--mint)" },
+    bids: { Figure: Bids, tint: "var(--rose)" },
+    network: { Figure: Network, tint: "var(--accent)" },
+    contours: { Figure: Contours, tint: "var(--mint)" },
+    swerve: { Figure: Swerve, tint: "var(--rose)" },
+    terminal: { Figure: Terminal, tint: "var(--accent)" },
+    springs: { Figure: Springs, tint: "var(--honey)" },
+    graph: { Figure: Graph, tint: "var(--accent)" },
+    editor: { Figure: Editor, tint: "var(--mint)" },
+    tiles: { Figure: Tiles, tint: "var(--rose)" },
+} satisfies Record<FigureKind, { Figure: unknown; tint: string }>;
+
 const { project, level } = Astro.props;
 const Heading = level === 2 ? "h2" : "h3";
+const { Figure, tint } = FIGURES[project.figure];
 ---
 
-<a class="project-card" href={project.link} target="_blank" rel="noopener noreferrer">
-    <span class="project-languages">{project.languages}</span>
-    <Heading class="project-title">{project.title}</Heading>
-    <p>{project.description}</p>
+<a
+    class="project-card"
+    href={project.link}
+    target="_blank"
+    rel="noopener noreferrer"
+    style={`--tint: ${tint}`}
+    data-project-card
+>
+    <div class="plate" aria-hidden="true">
+        <svg class="figure" viewBox={`0 0 ${WIDTH} ${HEIGHT}`} focusable="false">
+            <Figure />
+        </svg>
+    </div>
+    <div class="project-body">
+        <Heading class="project-title">
+            {project.title}
+            <Icon name="feather:arrow-up-right" class="project-arrow" />
+        </Heading>
+        <p class="project-description">{project.description}</p>
+        <ul class="project-stack">
+            {project.languages.split(", ").map((tool) => (
+                <li>{tool}</li>
+            ))}
+        </ul>
+    </div>
 </a>
 
 <style>
     .project-card {
-        display: block;
         position: relative;
+        display: flex;
+        flex-direction: column;
         overflow: hidden;
         background: var(--surface);
-        padding: 2rem;
-        border-radius: 12px;
         border: 1px solid var(--border);
-        cursor: pointer;
-        transition: all 0.3s ease;
+        border-radius: 14px;
+        transition:
+            transform 0.3s ease,
+            border-color 0.3s ease,
+            box-shadow 0.3s ease,
+            background-color 0.25s ease;
+    }
+
+    .project-card:hover,
+    .project-card:focus-visible {
+        border-color: color-mix(in srgb, var(--tint) 50%, var(--border));
+        box-shadow: 0 18px 40px -26px color-mix(in srgb, var(--tint) 70%, transparent);
     }
 
     .project-card:hover {
         transform: translateY(-4px);
-        border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
     }
 
     .project-card:focus-visible {
+        outline: 2px solid var(--tint);
         outline-offset: 3px;
-        border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
     }
 
-    .project-languages {
-        display: block;
-        font-family: var(--font-sans);
-        font-size-adjust: none;
-        font-size: 0.78rem;
-        line-height: 1.65;
-        color: var(--accent);
-        padding-bottom: 0.8rem;
-        margin-bottom: 0.8rem;
+    /* The figure sits on dotted graph paper. Under the pointer the dots take on
+       the card's colour; the script below tracks the pointer in --spot-x/y. */
+    .plate {
+        position: relative;
+        isolation: isolate;
+        height: var(--plate-height, 15rem);
+        padding: 0.6rem 1rem;
+        background-color: color-mix(in srgb, var(--surface-2) 45%, var(--surface));
+        background-image: radial-gradient(
+            circle,
+            color-mix(in srgb, var(--text-muted) 32%, transparent) 1px,
+            transparent 1.5px
+        );
+        background-size: 18px 18px;
+        background-position: center;
         border-bottom: 1px solid var(--border);
+    }
+
+    .plate::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-image: radial-gradient(circle, var(--tint) 1.3px, transparent 1.8px);
+        background-size: 18px 18px;
+        background-position: center;
+        -webkit-mask-image: radial-gradient(10rem circle at var(--spot-x, 50%) var(--spot-y, 50%), black, transparent);
+        mask-image: radial-gradient(10rem circle at var(--spot-x, 50%) var(--spot-y, 50%), black, transparent);
+        opacity: 0;
+        transition: opacity 0.4s ease;
+        pointer-events: none;
+    }
+
+    .project-card:hover .plate::after {
+        opacity: 0.8;
+    }
+
+    .figure {
+        position: relative;
+        z-index: 1;
+        display: block;
+        width: 100%;
+        height: 100%;
+        transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+
+    .project-card:hover .figure {
+        transform: scale(1.03);
+    }
+
+    /* One card to a row: the plate takes the figure's own proportions instead
+       of a fixed height, so the figure fills the card's width. */
+    @media (max-width: 768px) {
+        .plate,
+        .figure {
+            height: auto;
+        }
+    }
+
+    .project-body {
+        display: flex;
+        flex: 1;
+        flex-direction: column;
+        gap: 0.55rem;
+        padding: 1.3rem 1.6rem 1.5rem;
     }
 
     .project-title {
         font-size: 1.4rem;
-        margin-bottom: 0.8rem;
         color: var(--text);
     }
 
-    p {
+    .project-title :global(.project-arrow) {
+        margin-left: 0.3rem;
+        font-size: 0.8em;
+        vertical-align: -0.05em;
         color: var(--text-muted);
-        line-height: 1.5;
+        transition:
+            transform 0.3s ease,
+            color 0.3s ease;
+    }
+
+    .project-card:hover .project-title :global(.project-arrow) {
+        transform: translate(2px, -2px);
+        color: var(--tint);
+    }
+
+    .project-description {
+        color: var(--text-muted);
+        line-height: 1.55;
         font-size: 0.95rem;
     }
+
+    .project-stack {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin-top: auto;
+        padding-top: 0.5rem;
+        list-style: none;
+    }
+
+    .project-stack li {
+        font-family: var(--font-sans);
+        font-size-adjust: none;
+        font-size: 0.72rem;
+        line-height: 1;
+        padding: 0.4rem 0.65rem;
+        border-radius: 999px;
+        color: var(--text-muted);
+        background: color-mix(in srgb, var(--tint) 10%, transparent);
+    }
+
+    /* Figure parts. A figure animates by marking its shapes with these classes:
+       - draw: a stroke drawn along its length (needs pathLength="1");
+       - pop / grow-x / grow-y: a shape that springs in, or grows from its left edge or middle;
+       - fade: a shape that fades in;
+       - loop: an animation that plays only while the card is hovered or focused (on touch screens, while it is on screen);
+       - pulse: a short dash that travels along a stroke each --travel (needs pathLength="1");
+       - march: dashes that flow along a stroke;
+       - ping: a ring that spreads out and fades.
+       Parts start out as drawn once the card scrolls into view (data-seen),
+       each after its own --d delay. Shapes with a transform attribute can't
+       pop or grow; wrap them in a group that does. */
+    .plate :global(.draw) {
+        stroke-dasharray: 1 2;
+    }
+
+    .plate :global(:is(.pop, .grow-x, .grow-y, .ping)) {
+        transform-box: fill-box;
+        transform-origin: center;
+    }
+
+    .plate :global(.grow-x) {
+        transform-origin: left center;
+    }
+
+    .plate :global(.pulse) {
+        stroke-dasharray: 0.08 2;
+        stroke-dashoffset: 0.1;
+    }
+
+    .plate :global(.march) {
+        stroke-dasharray: 4 5;
+    }
+
+    .plate :global(.ping) {
+        opacity: 0;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .plate :global(.draw) {
+            transition: stroke-dashoffset 1.2s cubic-bezier(0.65, 0, 0.35, 1) var(--d, 0s);
+        }
+
+        .plate :global(.fade) {
+            transition: opacity 0.6s ease var(--d, 0s);
+        }
+
+        .plate :global(:is(.pop, .grow-x, .grow-y)) {
+            transition:
+                opacity 0.4s ease var(--d, 0s),
+                transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1) var(--d, 0s);
+        }
+
+        :global(:root[data-js]) .project-card:not([data-seen]) .plate :global(.draw) {
+            stroke-dashoffset: 1.01;
+        }
+
+        :global(:root[data-js]) .project-card:not([data-seen]) .plate :global(:is(.fade, .pop)) {
+            opacity: 0;
+        }
+
+        :global(:root[data-js]) .project-card:not([data-seen]) .plate :global(.pop) {
+            transform: scale(0.3);
+        }
+
+        :global(:root[data-js]) .project-card:not([data-seen]) .plate :global(.grow-x) {
+            transform: scaleX(0);
+        }
+
+        :global(:root[data-js]) .project-card:not([data-seen]) .plate :global(.grow-y) {
+            transform: scaleY(0);
+        }
+
+        .plate :global(.pulse) {
+            animation: figure-pulse var(--travel, 2s) linear infinite;
+        }
+
+        .plate :global(.march) {
+            animation: figure-march 0.9s linear infinite;
+        }
+
+        .plate :global(.ping) {
+            animation: figure-ping 1.8s ease-out infinite;
+        }
+
+        /* Declared after the animations above, so it pauses them too. */
+        .plate :global(.loop) {
+            animation-play-state: paused;
+        }
+
+        .project-card:is(:hover, :focus-visible) .plate :global(.loop) {
+            animation-play-state: running;
+        }
+
+        /* Touch screens can't hover, so there a figure plays while its card is on screen. */
+        @media (hover: none) {
+            .project-card[data-in-view] .plate :global(.loop) {
+                animation-play-state: running;
+            }
+        }
+
+        @keyframes figure-pulse {
+            from {
+                stroke-dashoffset: 0.1;
+            }
+
+            to {
+                stroke-dashoffset: -1;
+            }
+        }
+
+        @keyframes figure-march {
+            to {
+                stroke-dashoffset: -9;
+            }
+        }
+
+        @keyframes figure-ping {
+            0% {
+                opacity: 0;
+                transform: scale(1);
+            }
+
+            10% {
+                opacity: 0.8;
+            }
+
+            100% {
+                opacity: 0;
+                transform: scale(3.2);
+            }
+        }
+    }
 </style>
+
+<script>
+    const cards = document.querySelectorAll<HTMLElement>("[data-project-card]");
+
+    // Each figure draws itself in the first time its card scrolls into view;
+    // data-in-view also lets touch screens play it while it stays there.
+    const watch = new IntersectionObserver(
+        (entries) => {
+            for (const { isIntersecting, target } of entries) {
+                target.toggleAttribute("data-in-view", isIntersecting);
+                if (isIntersecting) target.setAttribute("data-seen", "");
+            }
+        },
+        { threshold: 0.3 },
+    );
+
+    for (const card of cards) {
+        watch.observe(card);
+        card.addEventListener("pointermove", (event) => {
+            const box = card.getBoundingClientRect();
+            card.style.setProperty("--spot-x", `${event.clientX - box.left}px`);
+            card.style.setProperty("--spot-y", `${event.clientY - box.top}px`);
+        });
+    }
+</script>

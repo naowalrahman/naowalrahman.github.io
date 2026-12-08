@@ -10,12 +10,17 @@ import SiteLayout from "../layouts/SiteLayout.astro";
 >
     <div class="projects">
         <section aria-labelledby="projects-heading">
-            <h1 class="title enter" id="projects-heading" style="--enter-delay: 0.05s">
-                My Projects
-            </h1>
-            <ul class="projects-grid enter" style="--enter-delay: 0.1s">
-                {PROJECTS.map((project) => (
-                    <li>
+            <header class="projects-header enter" style="--enter-delay: 0.05s">
+                <h1 class="title" id="projects-heading">
+                    My Projects
+                </h1>
+                <p class="subtitle">
+                    Things I've built out of curiosity, just for fun, or alongside people I love (sometimes all three).
+                </p>
+            </header>
+            <ul class="project-grid">
+                {PROJECTS.map((project, index) => (
+                    <li class="enter" style={`--enter-delay: ${0.1 + index * 0.04}s`}>
                         <ProjectCard project={project} level={2} />
                     </li>
                 ))}
@@ -23,12 +28,12 @@ import SiteLayout from "../layouts/SiteLayout.astro";
         </section>
 
         <section aria-labelledby="hobbies-heading">
-            <h2 class="title enter" id="hobbies-heading" style="--enter-delay: 0.15s">
+            <h2 class="section-title enter" id="hobbies-heading" style="--enter-delay: 0.15s">
                 Side Hobbies
             </h2>
-            <ul class="projects-grid enter" style="--enter-delay: 0.2s">
-                {SIDE_HOBBIES.map((project) => (
-                    <li>
+            <ul class="hobby-grid">
+                {SIDE_HOBBIES.map((project, index) => (
+                    <li class="enter" style={`--enter-delay: ${0.2 + index * 0.04}s`}>
                         <ProjectCard project={project} level={3} />
                     </li>
                 ))}
@@ -39,33 +44,80 @@ import SiteLayout from "../layouts/SiteLayout.astro";
 
 <style>
     .projects {
-        width: min(1400px, 100% - 2 * var(--gutter));
+        width: min(1200px, 100% - 2 * var(--gutter));
         margin: 0 auto;
-        padding: 2rem;
+        padding: 3rem 0 4rem;
+    }
+
+    .projects-header {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        margin-bottom: 2.5rem;
     }
 
     .title {
-        text-align: center;
         font-size: 2.5rem;
     }
 
-    .projects-grid {
+    .subtitle {
+        color: var(--text-muted);
+        font-style: italic;
+    }
+
+    .section-title {
+        font-size: 1.75rem;
+        margin: 4.5rem 0 1.5rem;
+    }
+
+    .project-grid,
+    .hobby-grid {
         display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
-        gap: 2rem;
-        margin-top: 2rem;
-        margin-bottom: 3rem;
+        gap: 1.5rem;
         list-style: none;
     }
 
     /* Cards in a row share the tallest card's height. */
-    .projects-grid > li {
+    .project-grid > li,
+    .hobby-grid > li {
         display: grid;
     }
 
-    @media (max-width: 1200px) {
-        .projects-grid {
-            grid-template-columns: minmax(0, 1fr);
+    .project-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* Two to a row, and on wide screens a staggered mosaic: each row pairs a wide
+       card with a narrow one, swapping sides row by row. A last odd card takes
+       the full row. */
+    @media (min-width: 769px) {
+        .project-grid {
+            grid-template-columns: repeat(12, minmax(0, 1fr));
         }
+
+        .project-grid > li {
+            grid-column: span 6;
+        }
+
+        .project-grid > li:last-child:nth-child(odd) {
+            grid-column: 1 / -1;
+        }
+    }
+
+    @media (min-width: 1100px) {
+        .project-grid > li:nth-child(4n + 1),
+        .project-grid > li:nth-child(4n) {
+            grid-column: span 7;
+        }
+
+        .project-grid > li:nth-child(4n + 2),
+        .project-grid > li:nth-child(4n + 3) {
+            grid-column: span 5;
+        }
+    }
+
+    .hobby-grid {
+        --plate-height: 12rem;
+        grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
     }
 </style>

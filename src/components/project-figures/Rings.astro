@@ -1,0 +1,131 @@
+---
+// Munchy: a day's protein, carbs and fat as rings, beside a barcode under a scanner.
+import { round, seeded } from "./svg";
+
+const CX = 126;
+const CY = 110;
+const RINGS = [
+    { radius: 76, share: 0.82, color: "var(--rose)" },
+    { radius: 58, share: 0.64, color: "var(--honey)" },
+    { radius: 40, share: 0.9, color: "var(--mint)" },
+];
+
+/** A ring's filled share as an arc, clockwise from twelve o'clock. */
+function arc(radius: number, share: number): string {
+    const end = 2 * Math.PI * share - Math.PI / 2;
+    const largeArc = share > 0.5 ? 1 : 0;
+    const x = round(CX + radius * Math.cos(end));
+    const y = round(CY + radius * Math.sin(end));
+    return `M${CX} ${CY - radius}A${radius} ${radius} 0 ${largeArc} 1 ${x} ${y}`;
+}
+
+const VIEWFINDER = { left: 246, right: 362, top: 64, bottom: 156 };
+const CORNER = 12;
+const { left, right, top, bottom } = VIEWFINDER;
+const corners = [
+    `M${left} ${top + CORNER}V${top}H${left + CORNER}`,
+    `M${right - CORNER} ${top}H${right}V${top + CORNER}`,
+    `M${right} ${bottom - CORNER}V${bottom}H${right - CORNER}`,
+    `M${left + CORNER} ${bottom}H${left}V${bottom - CORNER}`,
+];
+
+const random = seeded(7);
+const bars: { x: number; width: number }[] = [];
+for (let x = left + 12; x < right - 14;) {
+    const width = 1.5 + Math.floor(random() * 4) * 1.5;
+    bars.push({ x, width: Math.min(width, right - 12 - x) });
+    x += width + 2 + Math.floor(random() * 3) * 1.5;
+}
+
+const SCAN_FROM = top + 8;
+const SCAN_TRAVEL = bottom - top - 16;
+---
+
+{RINGS.map(({ radius, share, color }, i) => (
+    <g style={`--ring: ${color}`}>
+        <circle class="track" cx={CX} cy={CY} r={radius} />
+        <path class="arc draw" d={arc(radius, share)} pathLength="1" style={`--d: ${0.1 + i * 0.15}s`} />
+    </g>
+))}
+<path
+    class="bolt pop"
+    d={`M${CX + 3} ${CY - 15}L${CX - 7} ${CY + 3}H${CX}L${CX - 3} ${CY + 15}L${CX + 7} ${CY - 3}H${CX}Z`}
+    style="--d: 0.7s"
+/>
+
+{corners.map((d) => (
+    <path class="corner draw" d={d} pathLength="1" style="--d: 0.3s" />
+))}
+{bars.map(({ x, width }, i) => (
+    <rect
+        class="bar grow-y"
+        x={x}
+        y={top + 14}
+        width={width}
+        height={bottom - top - 28}
+        style={`--d: ${0.35 + i * 0.012}s`}
+    />
+))}
+<g class="pop" style="--d: 0.9s">
+    <g class="scan loop" style={`--travel: ${SCAN_TRAVEL}px`}>
+        <rect class="scan-glow" x={left + 4} y={SCAN_FROM - 5} width={right - left - 8} height="10" rx="3" />
+        <line class="scan-line" x1={left + 4} x2={right - 4} y1={SCAN_FROM} y2={SCAN_FROM} />
+    </g>
+</g>
+
+<style>
+    .track,
+    .arc {
+        fill: none;
+        stroke: var(--ring);
+        stroke-width: 11;
+    }
+
+    .track {
+        stroke-opacity: 0.16;
+    }
+
+    .arc {
+        stroke-linecap: round;
+    }
+
+    .bolt {
+        fill: var(--honey);
+    }
+
+    .corner {
+        fill: none;
+        stroke: var(--text);
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+    }
+
+    .bar {
+        fill: var(--text-muted);
+        opacity: 0.75;
+    }
+
+    .scan-glow {
+        fill: var(--rose);
+        opacity: 0.16;
+    }
+
+    .scan-line {
+        stroke: var(--rose);
+        stroke-width: 1.6;
+        stroke-linecap: round;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .scan {
+            animation: rings-scan 1.4s ease-in-out infinite alternate;
+        }
+
+        @keyframes rings-scan {
+            to {
+                transform: translateY(var(--travel));
+            }
+        }
+    }
+</style>

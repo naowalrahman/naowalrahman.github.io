@@ -1,0 +1,303 @@
+---
+// Naowal.nvim: a Neovim buffer of syntax-highlighted Lua with a bufferline,
+// relative line numbers and a statusline. Hovering drops into insert mode and
+// retypes the word under the cursor.
+
+type Token = readonly [width: number, kind: "keyword" | "function" | "string" | "number" | "plain"];
+
+const LINES: readonly (readonly [indent: number, tokens: readonly Token[]])[] = [
+    [
+        0,
+        [
+            [22, "keyword"],
+            [10, "plain"],
+            [4, "plain"],
+            [8, "plain"],
+        ],
+    ],
+    [0, []],
+    [
+        0,
+        [
+            [34, "keyword"],
+            [40, "function"],
+            [24, "plain"],
+        ],
+    ],
+    [
+        1,
+        [
+            [18, "plain"],
+            [52, "function"],
+            [4, "plain"],
+            [20, "keyword"],
+        ],
+    ],
+    [
+        1,
+        [
+            [30, "function"],
+            [30, "string"],
+            [26, "function"],
+        ],
+    ],
+    [
+        2,
+        [
+            [20, "plain"],
+            [4, "plain"],
+            [46, "string"],
+        ],
+    ],
+    [
+        2,
+        [
+            [30, "plain"],
+            [4, "plain"],
+            [18, "number"],
+        ],
+    ],
+    [1, [[10, "plain"]]],
+    [0, [[16, "keyword"]]],
+    [
+        0,
+        [
+            [24, "keyword"],
+            [8, "plain"],
+        ],
+    ],
+];
+const CURSOR_LINE = 6;
+const TOP = 52;
+const PITCH = 13;
+const CODE = 70;
+const INDENT = 14;
+const GAP = 4.5;
+
+const lines = LINES.map(([indent, tokens], i) => {
+    let x = CODE + indent * INDENT;
+    const placed = tokens.map(([width, kind]) => {
+        const token = { x, width, kind };
+        x += width + GAP;
+        return token;
+    });
+    return { y: TOP + i * PITCH, tokens: placed, distance: Math.abs(i - CURSOR_LINE) };
+});
+const cursorY = TOP + CURSOR_LINE * PITCH;
+const typed = lines[CURSOR_LINE]?.tokens.at(-1);
+---
+
+<rect class="window" x="34" y="18" width="332" height="184" rx="9" />
+<rect class="tab active pop" x="42" y="26" width="54" height="12" rx="3" style="--d: 0.1s" />
+<rect class="tab-label active" x="50" y="30.5" width="30" height="3" rx="1.5" />
+<rect class="tab pop" x="100" y="26" width="46" height="12" rx="3" style="--d: 0.15s" />
+<rect class="tab-label" x="108" y="30.5" width="22" height="3" rx="1.5" />
+
+<rect class="cursorline" x="40" y={cursorY - 6} width="320" height="12" rx="2" />
+{lines.map(({ y, tokens, distance }, i) => (
+    <>
+        <rect
+            class:list={["gutter", { current: distance === 0 }]}
+            x={distance === 0 ? 50 : 54}
+            y={y - 2.5}
+            width={distance === 0 ? 8 : 4}
+            height="5"
+            rx="1.5"
+        />
+        {tokens.map(({ x, width, kind }, t) =>
+            i === CURSOR_LINE && t === tokens.length - 1 ? (
+                <rect
+                    class={`token ${kind} typed loop fade`}
+                    x={x}
+                    y={y - 2.5}
+                    width={width}
+                    height="5"
+                    rx="2.5"
+                    style="--d: 0.6s"
+                />
+            ) : (
+                <rect
+                    class={`token ${kind} grow-x`}
+                    x={x}
+                    y={y - 2.5}
+                    width={width}
+                    height="5"
+                    rx="2.5"
+                    style={`--d: ${0.1 + i * 0.05}s`}
+                />
+            ),
+        )}
+    </>
+))}
+{typed && (
+    <g class="caret loop" style={`--typed: ${typed.width + GAP}px`}>
+        <rect class="block blink loop" x={typed.x + typed.width + 1.5} y={cursorY - 5.5} width="6" height="11" rx="1" />
+    </g>
+)}
+
+<rect class="statusline" x="42" y="181" width="316" height="13" rx="3" />
+<rect class="mode loop" x="42" y="181" width="34" height="13" rx="3" />
+<rect class="status-item" x="84" y="185" width="44" height="5" rx="2.5" />
+<rect class="status-item branch" x="134" y="185" width="24" height="5" rx="2.5" />
+<rect class="status-item" x="318" y="185" width="32" height="5" rx="2.5" />
+
+<style>
+    .window {
+        fill: var(--surface);
+        stroke: var(--border);
+        stroke-width: 1.5;
+    }
+
+    .tab {
+        fill: var(--text-muted);
+        opacity: 0.08;
+    }
+
+    .tab.active {
+        fill: var(--tint);
+        opacity: 0.2;
+    }
+
+    .tab-label {
+        fill: var(--text-muted);
+        opacity: 0.4;
+    }
+
+    .tab-label.active {
+        fill: var(--tint);
+        opacity: 0.9;
+    }
+
+    .cursorline {
+        fill: var(--tint);
+        opacity: 0.1;
+    }
+
+    .gutter {
+        fill: var(--text-muted);
+        opacity: 0.35;
+    }
+
+    .gutter.current {
+        fill: var(--honey);
+        opacity: 1;
+    }
+
+    .keyword {
+        fill: var(--accent);
+    }
+
+    .function {
+        fill: var(--rose);
+    }
+
+    .string {
+        fill: var(--mint);
+    }
+
+    .number {
+        fill: var(--honey);
+    }
+
+    .plain {
+        fill: var(--text-muted);
+        opacity: 0.55;
+    }
+
+    .typed {
+        transform-box: fill-box;
+        transform-origin: left center;
+    }
+
+    .block {
+        fill: var(--text);
+        opacity: 0.8;
+    }
+
+    .statusline {
+        fill: var(--surface-2);
+    }
+
+    .mode {
+        fill: var(--accent);
+    }
+
+    .status-item {
+        fill: var(--text-muted);
+        opacity: 0.45;
+    }
+
+    .status-item.branch {
+        fill: var(--tint);
+        opacity: 0.7;
+    }
+
+    /* Change the word under the cursor: it clears, then retypes a letter at a
+       time in insert mode (the statusline's mode turns green) and returns to normal. */
+    @media (prefers-reduced-motion: no-preference) {
+        .typed {
+            animation: editor-type 3.2s infinite;
+        }
+
+        .caret {
+            animation: editor-caret 3.2s infinite;
+        }
+
+        .mode {
+            animation: editor-mode 3.2s infinite;
+        }
+
+        .blink {
+            animation: editor-blink 1s steps(1) infinite;
+        }
+
+        @keyframes editor-type {
+            0%,
+            12% {
+                transform: scaleX(1);
+            }
+            14% {
+                transform: scaleX(0);
+                animation-timing-function: steps(4, end);
+            }
+            50%,
+            100% {
+                transform: scaleX(1);
+            }
+        }
+
+        @keyframes editor-caret {
+            0%,
+            12% {
+                transform: translateX(0);
+            }
+            14% {
+                transform: translateX(calc(-1 * var(--typed)));
+                animation-timing-function: steps(4, end);
+            }
+            50%,
+            100% {
+                transform: translateX(0);
+            }
+        }
+
+        @keyframes editor-mode {
+            0%,
+            12%,
+            52%,
+            100% {
+                fill: var(--accent);
+            }
+            14%,
+            50% {
+                fill: var(--mint);
+            }
+        }
+
+        @keyframes editor-blink {
+            50% {
+                opacity: 0;
+            }
+        }
+    }
+</style>
