@@ -1,0 +1,450 @@
+---
+// Efficacy against specificity on the shortcuts & steering track: one dot per model, its
+// area proportional to the interventions it used, with "no edit" and the reference
+// solution as landmarks. The dots are radio buttons; picking one lines it up against the
+// axes and lists its numbers underneath. Without scripts the labelled plot stands alone.
+import {
+    MODEL_BY_ID,
+    MODELS,
+    STEERING,
+    STEERING_BUDGET,
+    STEERING_REFERENCE,
+    steeringStats,
+    type ModelId,
+} from "./results";
+
+interface Props {
+    caption?: string;
+}
+
+const { caption } = Astro.props;
+
+const SELECTED: ModelId = "gemini";
+const TICKS = [0, 0.25, 0.5, 0.75, 1];
+/** Where each label sits relative to its dot, chosen so none collide down to phone widths. */
+const SIDE: Record<ModelId, "left" | "above"> = { opus: "left", fable: "above", gemini: "left", sol: "above" };
+/** Dot diameter in px: area proportional to interventions, 28px for the whole budget. */
+const diameter = (interventions: number): string =>
+    (28 * Math.sqrt(interventions / STEERING_BUDGET.interventions)).toFixed(1);
+
+const selected = STEERING[SELECTED];
+const selectedModel = MODEL_BY_ID[SELECTED];
+---
+
+<steering-tradeoff>
+    <figure class="tradeoff">
+        <form>
+            <p class="axis-title">
+                <strong>Specificity</strong>: did everything else stay the same?
+            </p>
+            <div
+                class="plot"
+                style={`--sel-x: ${selected.efficacy}; --sel-y: ${selected.specificity}; --sel-color: var(--${selectedModel.color})`}
+                data-plot
+            >
+                <svg class="grid" viewBox="0 0 1 1" preserveAspectRatio="none" aria-hidden="true">
+                    {TICKS.map((t) => (
+                        <>
+                            <line x1={t} x2={t} y1="0" y2="1" />
+                            <line x1="0" x2="1" y1={t} y2={t} />
+                        </>
+                    ))}
+                </svg>
+                {TICKS.map((t) => (
+                    <>
+                        <span class="tick tick-x" style={`--at: ${t}`} aria-hidden="true">
+                            {t}
+                        </span>
+                        <span class="tick tick-y" style={`--at: ${t}`} aria-hidden="true">
+                            {t}
+                        </span>
+                    </>
+                ))}
+                <span class="guide guide-x" aria-hidden="true"></span>
+                <span class="guide guide-y" aria-hidden="true"></span>
+                <span class="landmark" style="--x: 0; --y: 1">
+                    No edit
+                </span>
+                <span
+                    class="landmark landmark-end"
+                    style={`--x: ${STEERING_REFERENCE.efficacy}; --y: ${STEERING_REFERENCE.specificity}`}
+                >
+                    Reference solution
+                </span>
+                <div class="points" role="radiogroup" aria-label="Model">
+                    {MODELS.map((model) => {
+                        const { efficacy, specificity, interventions } = STEERING[model.id];
+                        return (
+                            <label
+                                class="point"
+                                data-side={SIDE[model.id]}
+                                style={`--x: ${efficacy}; --y: ${specificity}; --size: ${diameter(interventions)}px; --model: var(--${model.color})`}
+                            >
+                                <input type="radio" name="model" value={model.id} checked={model.id === SELECTED} />
+                                <span class="dot" />
+                                <span class="label">
+                                    <span class="name">
+                                        <span class="long">{model.name}</span>
+                                        <span class="short">{model.short}</span>
+                                    </span>
+                                    <span class="uses">{interventions} interventions</span>
+                                </span>
+                            </label>
+                        );
+                    })}
+                </div>
+            </div>
+            <p class="axis-title axis-title-x">
+                <strong>Efficacy</strong>: did the requested behavior change?
+            </p>
+            <div class="readout" aria-live="polite">
+                <p class="readout-name" style={`--model: var(--${selectedModel.color})`} data-readout-name>
+                    {selectedModel.name}
+                </p>
+                <dl>
+                    {steeringStats(SELECTED).map((stat) => (
+                        <div>
+                            <dt>{stat.label}</dt>
+                            <dd data-readout={stat.key}>{stat.value}</dd>
+                        </div>
+                    ))}
+                </dl>
+            </div>
+        </form>
+        {caption && <figcaption>{caption}</figcaption>}
+    </figure>
+</steering-tradeoff>
+
+<style>
+    /* Sits on the page itself, set off from the prose by space rather than a box. */
+    steering-tradeoff {
+        display: block;
+        margin: 2rem 0;
+    }
+
+    .tradeoff {
+        margin: 0;
+        font-family: var(--font-sans);
+        font-size-adjust: none;
+        line-height: 1.3;
+    }
+
+    form {
+        display: grid;
+    }
+
+    .axis-title {
+        margin: 0 0 0.9rem;
+        font-size: 0.8rem;
+        color: var(--text-muted);
+    }
+
+    .axis-title strong {
+        font-weight: 700;
+        color: var(--text);
+    }
+
+    .axis-title-x {
+        margin: 2rem 0 0;
+        text-align: right;
+    }
+
+    /* The plot box is the unit square; everything in it is placed by --x and --y in 0..1. */
+    .plot {
+        position: relative;
+        margin: 0 0.5rem 0 2.6rem;
+        aspect-ratio: 16 / 9;
+    }
+
+    /* Beats the prose rule that sizes author SVGs by their aspect ratio: this one stretches. */
+    .plot .grid {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+    }
+
+    .grid line {
+        stroke: var(--border);
+        stroke-width: 1;
+        vector-effect: non-scaling-stroke;
+    }
+
+    .tick {
+        position: absolute;
+        font-family: var(--font-mono);
+        font-size: 0.7rem;
+        color: var(--text-muted);
+    }
+
+    .tick-x {
+        top: calc(100% + 0.45rem);
+        left: calc(var(--at) * 100%);
+        translate: -50% 0;
+    }
+
+    .tick-y {
+        right: calc(100% + 0.6rem);
+        top: calc((1 - var(--at)) * 100%);
+        translate: 0 -50%;
+    }
+
+    .landmark,
+    .point {
+        position: absolute;
+        left: calc(var(--x) * 100%);
+        top: calc((1 - var(--y)) * 100%);
+    }
+
+    .landmark {
+        padding: 0.55rem 0 0 0.6rem;
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        white-space: nowrap;
+    }
+
+    .landmark::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 0.65rem;
+        height: 0.65rem;
+        translate: -50% -50%;
+        border: 1.5px solid var(--text-muted);
+        border-radius: 50%;
+        background: var(--background);
+    }
+
+    .landmark-end {
+        padding: 0.55rem 0.6rem 0 0;
+        translate: -100% 0;
+    }
+
+    .landmark-end::before {
+        left: 100%;
+    }
+
+    .points {
+        position: absolute;
+        inset: 0;
+    }
+
+    .point input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .dot {
+        position: absolute;
+        width: var(--size);
+        height: var(--size);
+        translate: -50% -50%;
+        border-radius: 50%;
+        background: var(--model);
+    }
+
+    .label {
+        position: absolute;
+        display: grid;
+        font-size: 0.8rem;
+        white-space: nowrap;
+        color: var(--text);
+    }
+
+    .uses {
+        font-size: 0.72rem;
+        color: var(--text-muted);
+    }
+
+    .short {
+        display: none;
+    }
+
+    [data-side="left"] .label {
+        right: calc(var(--size) / 2 + 0.45rem);
+        translate: 0 -50%;
+        text-align: right;
+    }
+
+    [data-side="above"] .label {
+        bottom: calc(var(--size) / 2 + 0.3rem);
+        translate: -50% 0;
+        text-align: center;
+    }
+
+    /* Guides and the readout follow the selection, so they only appear with scripts. */
+    .guide,
+    .readout {
+        display: none;
+    }
+
+    :global(:root[data-js]) .point {
+        cursor: pointer;
+    }
+
+    :global(:root[data-js]) .point:has(input:checked) .dot {
+        box-shadow:
+            0 0 0 3px var(--background),
+            0 0 0 4.5px var(--model);
+    }
+
+    :global(:root[data-js]) .point:has(input:checked) .name {
+        font-weight: 700;
+    }
+
+    .point:has(input:focus-visible) .dot {
+        outline: 2px solid var(--accent);
+        outline-offset: 5px;
+    }
+
+    :global(:root[data-js]) .guide {
+        display: block;
+    }
+
+    .guide {
+        position: absolute;
+        top: calc((1 - var(--sel-y)) * 100%);
+        border: 0 dashed color-mix(in srgb, var(--sel-color) 70%, transparent);
+    }
+
+    .guide-x {
+        bottom: 0;
+        left: calc(var(--sel-x) * 100%);
+        border-left-width: 1px;
+    }
+
+    .guide-y {
+        left: 0;
+        width: calc(var(--sel-x) * 100%);
+        border-top-width: 1px;
+    }
+
+    :global(:root[data-js]) .readout {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: baseline;
+        gap: 0.5rem 1.5rem;
+        margin-top: 1rem;
+        padding-top: 0.85rem;
+        border-top: 1px solid var(--border);
+    }
+
+    .readout-name {
+        margin: 0;
+        font-size: 0.85rem;
+        font-weight: 700;
+        color: var(--text);
+    }
+
+    .readout-name::before {
+        content: "";
+        display: inline-block;
+        width: 0.55em;
+        height: 0.55em;
+        margin-right: 0.45em;
+        border-radius: 50%;
+        background: var(--model);
+        vertical-align: 0.05em;
+    }
+
+    dl {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.35rem 1.1rem;
+        margin: 0;
+        font-size: 0.78rem;
+    }
+
+    dl > div {
+        display: flex;
+        gap: 0.35rem;
+    }
+
+    dt {
+        color: var(--text-muted);
+    }
+
+    dd {
+        margin: 0;
+        font-family: var(--font-mono);
+        font-variant-numeric: tabular-nums;
+        color: var(--text);
+    }
+
+    figcaption {
+        margin-top: 0.9rem;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .guide {
+            transition:
+                top 0.45s ease,
+                left 0.45s ease,
+                width 0.45s ease,
+                border-color 0.25s ease;
+        }
+
+        .dot {
+            transition: box-shadow 0.2s ease;
+        }
+    }
+
+    /* Phones: a squarer plot spreads the dots out, and labels shrink to short names. */
+    @media (max-width: 560px) {
+        .plot {
+            margin-left: 2.4rem;
+            aspect-ratio: 1;
+        }
+
+        .long,
+        .uses {
+            display: none;
+        }
+
+        .short {
+            display: inline;
+        }
+    }
+</style>
+
+<script>
+    import { MODEL_BY_ID, STEERING, steeringStats, type ModelId } from "./results";
+
+    function isModelId(value: string): value is ModelId {
+        return value in MODEL_BY_ID;
+    }
+
+    class SteeringTradeoffElement extends HTMLElement {
+        connectedCallback(): void {
+            const form = this.querySelector("form");
+            const plot = this.querySelector<HTMLElement>("[data-plot]");
+            const name = this.querySelector<HTMLElement>("[data-readout-name]");
+            if (!form || !plot || !name) return;
+
+            const update = (): void => {
+                const value = form.querySelector<HTMLInputElement>('input[name="model"]:checked')?.value;
+                if (!value || !isModelId(value)) return;
+                const model = MODEL_BY_ID[value];
+                const { efficacy, specificity } = STEERING[value];
+                plot.style.setProperty("--sel-x", String(efficacy));
+                plot.style.setProperty("--sel-y", String(specificity));
+                plot.style.setProperty("--sel-color", `var(--${model.color})`);
+                name.style.setProperty("--model", `var(--${model.color})`);
+                name.textContent = model.name;
+                for (const stat of steeringStats(value)) {
+                    const cell = this.querySelector<HTMLElement>(`[data-readout="${stat.key}"]`);
+                    if (cell) cell.textContent = stat.value;
+                }
+            };
+
+            form.addEventListener("change", update);
+            // A restored form value (back/forward navigation) may differ from the markup.
+            update();
+        }
+    }
+
+    customElements.define("steering-tradeoff", SteeringTradeoffElement);
+</script>

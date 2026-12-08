@@ -1,0 +1,97 @@
+---
+// A one-of-N choice for interactive figures: native radio buttons, drawn as a row of
+// options. Choosing only does something once a figure's script runs, so the row is
+// hidden until then. Put it inside the figure's <form>, which keeps `name` local to it.
+
+interface Option {
+    readonly value: string;
+    readonly label: string;
+}
+
+interface Props {
+    name: string;
+    legend: string;
+    options: readonly Option[];
+    value: string;
+}
+
+const { name, legend, options, value } = Astro.props;
+---
+
+<fieldset class="segmented">
+    <legend>{legend}</legend>
+    <div class="options">
+        {options.map((option) => (
+            <label>
+                <input type="radio" name={name} value={option.value} checked={option.value === value} />
+                <span>{option.label}</span>
+            </label>
+        ))}
+    </div>
+</fieldset>
+
+<style>
+    .segmented {
+        display: none;
+        min-inline-size: 0;
+        margin: 0;
+        padding: 0;
+        border: none;
+        font-family: var(--font-sans);
+        font-size-adjust: none;
+        font-size: 0.8rem;
+        line-height: normal;
+    }
+
+    :global(:root[data-js]) .segmented {
+        display: block;
+    }
+
+    /* Floated, the legend leaves the border and sits at the start of the row; the
+       options (a flex container, so a new formatting context) line up beside it. */
+    legend {
+        float: left;
+        margin-right: 0.45rem;
+        padding: 0.3rem 0;
+        color: var(--text-muted);
+    }
+
+    .options {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.2rem;
+    }
+
+    label {
+        position: relative;
+    }
+
+    input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    span {
+        display: block;
+        padding: 0.3rem 0.65rem;
+        border-radius: 8px;
+        color: var(--text-muted);
+        cursor: pointer;
+    }
+
+    label:hover span {
+        background: var(--surface-2);
+        color: var(--text);
+    }
+
+    input:checked + span {
+        background: color-mix(in srgb, var(--accent) 12%, transparent);
+        color: var(--accent);
+    }
+
+    input:focus-visible + span {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+    }
+</style>

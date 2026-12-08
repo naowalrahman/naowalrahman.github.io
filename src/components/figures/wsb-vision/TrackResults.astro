@@ -1,0 +1,304 @@
+---
+// WSB-Vision results by track: one bar per model and track. "Tasks solved" splits each
+// bar into a slot per task; "Mean WSS" drops the slots and fills the bar to the track's
+// mean weight-space score, which gives partial credit. Without scripts it is a table of
+// solves; the script only switches which score is shown.
+import Segmented from "../Segmented.astro";
+import { MODELS, TOTAL_TASKS, TRACKS, overallScore } from "./results";
+
+interface Props {
+    caption?: string;
+}
+
+const { caption } = Astro.props;
+
+const totals = MODELS.map((model) => ({ model, score: overallScore(model.id) }));
+const bestSolved = Math.max(...totals.map(({ score }) => score.solved));
+const bestWss = Math.max(...totals.map(({ score }) => score.wss));
+
+function leads(solved: number, wss: number): string | undefined {
+    const lead = [solved === bestSolved && "solved", wss === bestWss && "wss"].filter(Boolean).join(" ");
+    return lead || undefined;
+}
+---
+
+<track-results>
+    <figure class="track-results" data-score="solved">
+        <form>
+            <Segmented
+                name="score"
+                legend="Score"
+                value="solved"
+                options={[
+                    { value: "solved", label: "Tasks solved" },
+                    { value: "wss", label: "Mean WSS" },
+                ]}
+            />
+        </form>
+        <table>
+            <thead>
+                <tr>
+                    <td></td>
+                    {MODELS.map((model) => (
+                        <th scope="col" style={`--model: var(--${model.color})`}>
+                            {model.short}
+                        </th>
+                    ))}
+                </tr>
+            </thead>
+            <tbody>
+                {TRACKS.map((track) => (
+                    <tr>
+                        <th scope="row">
+                            {track.name} <span class="tasks">({track.tasks})</span>
+                        </th>
+                        {MODELS.map((model) => {
+                            const { solved, wss } = track.scores[model.id];
+                            return (
+                                <td
+                                    style={`--model: var(--${model.color}); --solved: ${solved / track.tasks}; --wss: ${wss}; --slots: ${track.tasks}`}
+                                >
+                                    <div class="score">
+                                        <span class="bar" aria-hidden="true" />
+                                        <span class="value solved">
+                                            {solved}/{track.tasks}
+                                        </span>
+                                        <span class="value wss">{wss.toFixed(2)}</span>
+                                    </div>
+                                </td>
+                            );
+                        })}
+                    </tr>
+                ))}
+            </tbody>
+            <tfoot>
+                <tr>
+                    <th scope="row">
+                        All tasks <span class="tasks">({TOTAL_TASKS})</span>
+                    </th>
+                    {totals.map(({ model, score }) => (
+                        <td
+                            style={`--model: var(--${model.color}); --solved: ${score.solved / TOTAL_TASKS}; --wss: ${score.wss}`}
+                            data-lead={leads(score.solved, score.wss)}
+                        >
+                            <div class="score">
+                                <span class="bar" aria-hidden="true" />
+                                <span class="value solved">
+                                    {score.solved}/{TOTAL_TASKS}
+                                </span>
+                                <span class="value wss">{score.wss.toFixed(2)}</span>
+                            </div>
+                        </td>
+                    ))}
+                </tr>
+            </tfoot>
+        </table>
+        {caption && <figcaption>{caption}</figcaption>}
+    </figure>
+</track-results>
+
+<style>
+    /* Sits on the page itself, set off from the prose by space rather than a box. */
+    track-results {
+        display: block;
+        margin: 2rem 0;
+    }
+
+    .track-results {
+        display: grid;
+        gap: 0.9rem;
+        margin: 0;
+    }
+
+    table {
+        width: 100%;
+        margin: 0;
+        border-collapse: collapse;
+        font-family: var(--font-sans);
+        font-size-adjust: none;
+        font-size: 0.85rem;
+        line-height: 1.3;
+    }
+
+    th,
+    td {
+        padding: 0.45rem 0 0.45rem 0.9rem;
+        border: none;
+        background: none;
+        color: var(--text);
+        text-align: left;
+        vertical-align: middle;
+    }
+
+    :is(th, td):first-child {
+        padding-left: 0;
+    }
+
+    th {
+        font-weight: 400;
+    }
+
+    thead th {
+        padding-bottom: 0.35rem;
+        color: var(--text-muted);
+        font-size: 0.8rem;
+        white-space: nowrap;
+    }
+
+    /* A dot in the model's colour ties each column to its bars. */
+    thead th::before {
+        content: "";
+        display: inline-block;
+        width: 0.5em;
+        height: 0.5em;
+        margin-right: 0.4em;
+        border-radius: 50%;
+        background: var(--model);
+        vertical-align: 0.05em;
+    }
+
+    tbody th {
+        text-wrap: balance;
+    }
+
+    .tasks {
+        color: var(--text-muted);
+    }
+
+    td:not(:first-child) {
+        width: 19%;
+    }
+
+    tfoot :is(th, td) {
+        padding-top: 0.7rem;
+        border-top: 1px solid var(--border);
+    }
+
+    .score {
+        display: flex;
+        align-items: center;
+        gap: 0.45rem;
+    }
+
+    .bar {
+        position: relative;
+        flex: 1;
+        height: 0.6rem;
+        overflow: hidden;
+        border-radius: 3px;
+        background: color-mix(in srgb, var(--model) 16%, transparent);
+    }
+
+    .bar::before {
+        content: "";
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: calc(var(--solved) * 100%);
+        background: var(--model);
+    }
+
+    /* One slot per task: thin gaps in the page's background colour cut the bar into slots. */
+    .bar::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: repeating-linear-gradient(
+            to right,
+            transparent 0 calc(100% / var(--slots) - 2px),
+            var(--background) 0 calc(100% / var(--slots))
+        );
+    }
+
+    tfoot .bar::after {
+        content: none;
+    }
+
+    [data-score="wss"] .bar::before {
+        width: calc(var(--wss) * 100%);
+    }
+
+    [data-score="wss"] .bar::after {
+        opacity: 0;
+    }
+
+    .value {
+        min-width: 2.9em;
+        font-family: var(--font-mono);
+        font-size: 0.78rem;
+        font-variant-numeric: tabular-nums;
+        color: var(--text-muted);
+        text-align: right;
+    }
+
+    .value.wss,
+    [data-score="wss"] .value.solved {
+        display: none;
+    }
+
+    [data-score="wss"] .value.wss {
+        display: inline;
+    }
+
+    [data-score="solved"] [data-lead~="solved"] .value,
+    [data-score="wss"] [data-lead~="wss"] .value {
+        font-weight: 700;
+        color: var(--text);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .bar::before {
+            transition: width 0.6s cubic-bezier(0.3, 0.7, 0.2, 1);
+        }
+
+        .bar::after {
+            transition: opacity 0.3s ease;
+        }
+    }
+
+    /* Phones: numbers go under their bars so the bars keep some length. */
+    @media (max-width: 560px) {
+        th,
+        td {
+            padding-left: 0.5rem;
+        }
+
+        .score {
+            flex-direction: column;
+            align-items: stretch;
+            gap: 0.2rem;
+        }
+
+        .bar {
+            flex: none;
+        }
+
+        .value {
+            text-align: left;
+        }
+    }
+
+    figcaption {
+        margin: 0;
+    }
+</style>
+
+<script>
+    class TrackResultsElement extends HTMLElement {
+        connectedCallback(): void {
+            const figure = this.querySelector<HTMLElement>("[data-score]");
+            const form = this.querySelector("form");
+            if (!figure || !form) return;
+
+            const update = (): void => {
+                const choice = form.querySelector<HTMLInputElement>('input[name="score"]:checked');
+                if (choice) figure.dataset["score"] = choice.value;
+            };
+
+            form.addEventListener("change", update);
+            // A restored form value (back/forward navigation) may differ from the markup.
+            update();
+        }
+    }
+
+    customElements.define("track-results", TrackResultsElement);
+</script>

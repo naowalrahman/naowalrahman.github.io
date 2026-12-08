@@ -258,53 +258,6 @@
     background: var(--surface-2);
 }
 
-/* WSB-Vision's results table reads as an unboxed ledger: rules under the header
-   and above the total only, and numeric columns shrunk to their content so
-   track labels keep the width on phones. */
-.blog-post[data-post="wsb-vision"] .prose .table-scroll {
-    margin: 1.5rem 0 1.75rem;
-}
-
-.blog-post[data-post="wsb-vision"] .prose table {
-    line-height: 1.4;
-    font-variant-numeric: lining-nums tabular-nums;
-}
-
-.blog-post[data-post="wsb-vision"] .prose :is(th, td) {
-    border: none;
-    background: none;
-    padding: 0.4rem 0 0.4rem 0.8rem;
-    vertical-align: baseline;
-}
-
-.blog-post[data-post="wsb-vision"] .prose :is(th, td):first-child {
-    padding-left: 0;
-    text-wrap: balance;
-}
-
-.blog-post[data-post="wsb-vision"] .prose :is(th, td):not(:first-child) {
-    width: 1%;
-    white-space: nowrap;
-}
-
-.blog-post[data-post="wsb-vision"] .prose th {
-    font-family: var(--font-sans);
-    font-size-adjust: none;
-    font-size: 0.78rem;
-    font-weight: 400;
-    color: var(--text-muted);
-    border-bottom: 1px solid var(--border);
-}
-
-/* A total is a last row written in bold (**…** in Markdown), label through last value */
-.blog-post[data-post="wsb-vision"]
-    .prose
-    tbody
-    tr:last-child:has(> td:first-child > strong):has(> td:last-child > strong)
-    td {
-    border-top: 1px solid var(--border);
-}
-
 /* Keep wide equations centered, and scrollable instead of overflowing */
 .prose .katex-display {
     overflow-x: auto;

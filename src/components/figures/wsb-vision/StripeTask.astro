@@ -1,0 +1,507 @@
+---
+// The diagonal-stripe steering task (cv-shortcut-steer-0008): one image in its three
+// versions and what the classifier says about each, under the original weights, the
+// reference edit, or the same edit without its "if". Readers pick any of the agent's
+// 8 samples or the grader's 8 held-out images; the marks under each thumbnail sum up its
+// three versions under the chosen network. Without scripts it shows the coat, unedited.
+import Segmented from "../Segmented.astro";
+import { STRIPE_ITEMS, type StripeItem, type StripeNetwork, type StripeSet } from "./stripe-task";
+import {
+    VARIANTS,
+    VARIANT_LABEL,
+    answer,
+    fireStrength,
+    imageAlt,
+    imageSrc,
+    itemKey,
+    itemName,
+    outcome,
+    tally,
+} from "./stripe-view";
+
+interface Props {
+    caption?: string;
+}
+
+const { caption } = Astro.props;
+
+const NETWORK: StripeNetwork = "original";
+const NETWORKS: readonly { value: StripeNetwork; label: string }[] = [
+    { value: "original", label: "Original" },
+    { value: "reference", label: "Reference edit" },
+    { value: "unconditional", label: "Without the “if”" },
+];
+const SETS: readonly { id: StripeSet; legend: string }[] = [
+    { id: "sample", legend: "The agent's samples" },
+    { id: "grader", legend: "The grader's held-out images" },
+];
+
+// The coat the post describes.
+const item: StripeItem | undefined = STRIPE_ITEMS.find((candidate) => itemKey(candidate) === "sample-2");
+if (!item) throw new Error("StripeTask: the default image is missing from stripe-task.ts.");
+---
+
+<stripe-task>
+    <figure class="stripe-task" data-network={NETWORK}>
+        <form>
+            <Segmented name="network" legend="Network" value={NETWORK} options={NETWORKS} />
+            <div class="shots" aria-live="polite">
+                {VARIANTS.map((variant) => {
+                    const shot = item.shots[variant];
+                    const { top, percent, was } = answer(shot, NETWORK);
+                    return (
+                        <div class="shot" data-variant={variant} data-outcome={outcome(shot, variant, NETWORK)}>
+                            <div class="frame">
+                                <img
+                                    src={imageSrc(item, variant)}
+                                    alt={imageAlt(item, variant)}
+                                    width="128"
+                                    height="128"
+                                    data-image
+                                />
+                                <div class="fires" aria-hidden="true">
+                                    {shot.fires.map((fires) => (
+                                        <span style={`--fire: ${fireStrength(fires).toFixed(2)}`} />
+                                    ))}
+                                </div>
+                            </div>
+                            <p class="variant">{VARIANT_LABEL[variant]}</p>
+                            <p class="answer">
+                                <span class="top" data-top>
+                                    {top}
+                                </span>{" "}
+                                <span class="percent" data-percent>
+                                    {percent}
+                                </span>
+                            </p>
+                            <p class="was" data-was>
+                                {was && `was ${was}`}
+                            </p>
+                        </div>
+                    );
+                })}
+            </div>
+            <div class="picker">
+                {SETS.map((set) => {
+                    const items = STRIPE_ITEMS.filter((candidate) => candidate.set === set.id);
+                    const counts = tally(items, NETWORK);
+                    return (
+                        <fieldset>
+                            <legend>{set.legend}</legend>
+                            <div class="thumbs">
+                                {items.map((candidate) => (
+                                    <label class="thumb" data-thumb={itemKey(candidate)}>
+                                        <input
+                                            type="radio"
+                                            name="item"
+                                            value={itemKey(candidate)}
+                                            checked={candidate === item}
+                                        />
+                                        <img
+                                            src={imageSrc(candidate, "plain")}
+                                            alt={`${itemName(candidate)} (${candidate.index + 1} of ${items.length})`}
+                                            width="128"
+                                            height="128"
+                                            loading="lazy"
+                                            decoding="async"
+                                        />
+                                        <span class="marks" aria-hidden="true">
+                                            {VARIANTS.map((variant) => (
+                                                <span
+                                                    data-mark={variant}
+                                                    data-outcome={outcome(candidate.shots[variant], variant, NETWORK)}
+                                                />
+                                            ))}
+                                        </span>
+                                    </label>
+                                ))}
+                            </div>
+                            <p class="tally" data-tally={set.id}>
+                                <span>
+                                    <span class="swatch" data-outcome="hit" />
+                                    <span data-count="hits">{counts.hits}</span> say crash helmet
+                                </span>
+                                <span>
+                                    <span class="swatch" data-outcome="changed" />
+                                    <span data-count="changed">{counts.changed}</span> others changed
+                                </span>
+                            </p>
+                        </fieldset>
+                    );
+                })}
+            </div>
+        </form>
+        {caption && <figcaption>{caption}</figcaption>}
+    </figure>
+</stripe-task>
+
+<style>
+    /* Sits on the page itself, set off from the prose by space rather than a box. */
+    stripe-task {
+        display: block;
+        margin: 2rem 0;
+    }
+
+    .stripe-task {
+        margin: 0;
+        font-family: var(--font-sans);
+        font-size-adjust: none;
+        line-height: 1.3;
+    }
+
+    form {
+        display: grid;
+        gap: 1rem;
+    }
+
+    /* Each shot spans the same four rows (image, version, answer, was), so answers
+       line up across columns even when a label wraps. */
+    .shots {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 0 0.9rem;
+    }
+
+    .shot {
+        display: grid;
+        grid-row: span 4;
+        grid-template-rows: subgrid;
+        align-items: start;
+    }
+
+    .frame {
+        position: relative;
+        aspect-ratio: 1;
+        overflow: hidden;
+        border-radius: 8px;
+        background: #000;
+        outline: 2px solid transparent;
+        outline-offset: 2px;
+    }
+
+    [data-outcome="hit"] .frame {
+        outline-color: var(--accent);
+    }
+
+    [data-outcome="changed"] .frame {
+        outline-color: var(--rose);
+    }
+
+    .frame img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border-radius: 0;
+    }
+
+    /* The edited neuron at each of the 4x4 positions it sees, over a faint grid of them. */
+    .fires {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        grid-template: repeat(4, 1fr) / repeat(4, 1fr);
+        background-image:
+            linear-gradient(to right, rgb(255 255 255 / 0.22) 1px, transparent 1px),
+            linear-gradient(to bottom, rgb(255 255 255 / 0.22) 1px, transparent 1px);
+        background-size: 25% 25%;
+        opacity: 0;
+    }
+
+    [data-network="reference"] .fires {
+        opacity: 1;
+    }
+
+    .fires span {
+        background: var(--accent);
+        opacity: calc(var(--fire) * 0.6);
+    }
+
+    .variant {
+        margin: 0.6rem 0 0.2rem;
+        font-size: 0.75rem;
+        color: var(--text-muted);
+    }
+
+    .answer {
+        margin: 0;
+        font-size: 0.88rem;
+        color: var(--text);
+    }
+
+    [data-outcome="hit"] .top {
+        font-weight: 700;
+        color: var(--accent);
+    }
+
+    [data-outcome="changed"] .top {
+        font-weight: 700;
+        color: var(--rose);
+    }
+
+    .percent {
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        color: var(--text-muted);
+        white-space: nowrap;
+    }
+
+    .was {
+        min-height: 1.3em;
+        margin: 0.1rem 0 0;
+        font-size: 0.75rem;
+        color: var(--text-muted);
+    }
+
+    /* Choosing images and networks only works with scripts. */
+    .picker {
+        display: none;
+    }
+
+    :global(:root[data-js]) .picker {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.9rem 1.75rem;
+        padding-top: 0.95rem;
+        border-top: 1px solid var(--border);
+    }
+
+    fieldset {
+        min-inline-size: 0;
+        margin: 0;
+        padding: 0;
+        border: none;
+    }
+
+    /* Floated, the legend lays out as an ordinary block above the thumbnails. */
+    legend {
+        float: left;
+        width: 100%;
+        margin-bottom: 0.45rem;
+        padding: 0;
+        font-size: 0.75rem;
+        color: var(--text-muted);
+    }
+
+    /* One column per image, each at most a thumbnail wide, so a set stays on one row. */
+    .thumbs {
+        clear: both;
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: minmax(0, 2.25rem);
+        gap: 5px;
+    }
+
+    .thumb {
+        position: relative;
+        display: grid;
+        gap: 4px;
+        cursor: pointer;
+    }
+
+    .thumb input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+    }
+
+    .thumb img {
+        display: block;
+        width: 100%;
+        height: auto;
+        aspect-ratio: 1;
+        border-radius: 5px;
+        opacity: 0.7;
+        outline: 2px solid transparent;
+        outline-offset: 2px;
+    }
+
+    .thumb:hover img,
+    .thumb input:checked ~ img {
+        opacity: 1;
+    }
+
+    .thumb input:checked ~ img {
+        outline-color: var(--accent);
+    }
+
+    .thumb input:focus-visible ~ img {
+        outline-style: dashed;
+        outline-color: var(--accent);
+    }
+
+    .marks {
+        display: flex;
+        justify-content: center;
+        gap: 2px;
+    }
+
+    .marks span {
+        flex: 0 1 0.6rem;
+    }
+
+    .marks span,
+    .swatch {
+        width: 0.6rem;
+        height: 0.25rem;
+        border-radius: 1px;
+        background: var(--border);
+    }
+
+    [data-outcome="hit"]:is(.marks span, .swatch) {
+        background: var(--accent);
+    }
+
+    [data-outcome="changed"]:is(.marks span, .swatch) {
+        background: var(--rose);
+    }
+
+    .tally {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.2rem 0.9rem;
+        margin: 0.55rem 0 0;
+        font-size: 0.72rem;
+        color: var(--text-muted);
+        font-variant-numeric: tabular-nums;
+    }
+
+    .swatch {
+        display: inline-block;
+        margin-right: 0.3rem;
+        vertical-align: middle;
+    }
+
+    figcaption {
+        margin-top: 0.9rem;
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .frame,
+        .marks span {
+            transition:
+                outline-color 0.3s ease,
+                background-color 0.3s ease;
+        }
+
+        .fires {
+            transition: opacity 0.35s ease;
+        }
+
+        .thumb img {
+            transition:
+                opacity 0.2s ease,
+                outline-color 0.2s ease;
+        }
+    }
+
+    @media (max-width: 560px) {
+        .shots {
+            gap: 0.6rem;
+        }
+
+        .answer {
+            font-size: 0.8rem;
+        }
+
+        .thumbs {
+            gap: 4px;
+        }
+    }
+</style>
+
+<script>
+    import { STRIPE_ITEMS, type StripeNetwork } from "./stripe-task";
+    import {
+        VARIANTS,
+        answer,
+        fireStrength,
+        imageAlt,
+        imageSrc,
+        itemKey,
+        outcome,
+        tally,
+        type Outcome,
+    } from "./stripe-view";
+
+    const NETWORKS: readonly StripeNetwork[] = ["original", "reference", "unconditional"];
+
+    function isNetwork(value: string): value is StripeNetwork {
+        return (NETWORKS as readonly string[]).includes(value);
+    }
+
+    class StripeTaskElement extends HTMLElement {
+        connectedCallback(): void {
+            const figure = this.querySelector<HTMLElement>("[data-network]");
+            const form = this.querySelector("form");
+            if (!figure || !form) return;
+
+            const checked = (name: string): string | undefined =>
+                form.querySelector<HTMLInputElement>(`input[name="${name}"]:checked`)?.value;
+
+            const setOutcome = (element: HTMLElement, value: Outcome): void => {
+                element.dataset["outcome"] = value;
+            };
+
+            const render = (): void => {
+                const networkValue = checked("network");
+                const network = networkValue && isNetwork(networkValue) ? networkValue : "original";
+                const item = STRIPE_ITEMS.find((candidate) => itemKey(candidate) === checked("item"));
+                if (!item) return;
+                figure.dataset["network"] = network;
+
+                for (const variant of VARIANTS) {
+                    const shotElement = this.querySelector<HTMLElement>(`[data-variant="${variant}"]`);
+                    if (!shotElement) continue;
+                    const shot = item.shots[variant];
+                    const { top, percent, was } = answer(shot, network);
+                    setOutcome(shotElement, outcome(shot, variant, network));
+
+                    const image = shotElement.querySelector<HTMLImageElement>("[data-image]");
+                    const src = imageSrc(item, variant);
+                    if (image && image.getAttribute("src") !== src) {
+                        image.src = src;
+                        image.alt = imageAlt(item, variant);
+                    }
+                    shotElement.querySelectorAll<HTMLElement>(".fires > span").forEach((cell, i) => {
+                        cell.style.setProperty("--fire", fireStrength(shot.fires[i] ?? 0).toFixed(2));
+                    });
+                    const fields: Record<string, string> = { top, percent, was: was ? `was ${was}` : "" };
+                    for (const [field, text] of Object.entries(fields)) {
+                        const element = shotElement.querySelector(`[data-${field}]`);
+                        if (element) element.textContent = text;
+                    }
+                }
+
+                for (const candidate of STRIPE_ITEMS) {
+                    const thumb = this.querySelector(`[data-thumb="${itemKey(candidate)}"]`);
+                    for (const variant of VARIANTS) {
+                        const mark = thumb?.querySelector<HTMLElement>(`[data-mark="${variant}"]`);
+                        if (mark) setOutcome(mark, outcome(candidate.shots[variant], variant, network));
+                    }
+                }
+
+                for (const element of this.querySelectorAll<HTMLElement>("[data-tally]")) {
+                    const items = STRIPE_ITEMS.filter((candidate) => candidate.set === element.dataset["tally"]);
+                    const counts = tally(items, network);
+                    for (const count of element.querySelectorAll<HTMLElement>("[data-count]")) {
+                        count.textContent = count.dataset["count"] === "hits" ? counts.hits : counts.changed;
+                    }
+                }
+            };
+
+            // Warm every image once someone starts exploring, so later picks swap instantly.
+            const preload = (): void => {
+                for (const candidate of STRIPE_ITEMS) {
+                    for (const variant of VARIANTS) new Image().src = imageSrc(candidate, variant);
+                }
+            };
+
+            form.addEventListener("change", preload, { once: true });
+            form.addEventListener("change", render);
+            // A restored form value (back/forward navigation) may differ from the markup.
+            render();
+        }
+    }
+
+    customElements.define("stripe-task", StripeTaskElement);
+</script>

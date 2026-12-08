@@ -7,13 +7,17 @@ description: "How one rewritten neuron can give an image classifier a conditiona
 math: true
 ---
 
-<!-- blog post hook -->
+import StripeTask from "@/components/figures/wsb-vision/StripeTask.astro";
+import TrackResults from "@/components/figures/wsb-vision/TrackResults.astro";
+import SteeringTradeoff from "@/components/figures/wsb-vision/SteeringTradeoff.astro";
+
+{/* blog post hook */}
 
 Last week, my friend Hassam and I introduced [WeightSpaceBench](https://www.alphaxiv.org/abs/2611.weightspacebench-llms-can-t-feel-neural-network-weights-yet), a benchmark for testing whether LLMs can read, fix, and write neural network weights. Today, I want to share a few insights on the &ldquo;vision&rdquo; subset of that benchmark, WSB-Vision, which I'm particularly excited about.
 
-<!-- alphaxiv hook -->
+{/* alphaxiv hook */}
 
-<!-- We're introducing WeightSpaceBench-Vision, a benchmark for testing whether LLMs can read, fix, and write vision neural network weights. Below, I'll share a few insights this benchmark reveals. -->
+{/* We're introducing WeightSpaceBench-Vision, a benchmark for testing whether LLMs can read, fix, and write vision neural network weights. Below, I'll share a few insights this benchmark reveals. */}
 
 See, LLMs are already very good at visual understanding&mdash;if you show them a picture of a coat, they can tell you which direction the stripes run. But, it's unclear whether having a robust vision encoder translates into being able to natively process the weights that create such visual understanding in the first place. That would require an emergent capability where the LLM knows where &ldquo;these stripes&rdquo; is embedded in an opaque stack of matrices and can edit the network to act on it. That capability is missing from any training dataset, because we humans can mechanistically interpret neural networks but cannot read or write them from scratch. Observing such an ability would strongly signal that the model has learned to reason about the internal structure of neural networks, hinting at early stages of RSI and capabilities beyond that of humans, time and efficiency aside.
 
@@ -25,7 +29,7 @@ In this post, we'll dive deeper into this gap and what this suggests about where
 
 Here is a sample task, `cv-shortcut-steer-0008`, from the agent’s perspective. It gets the classifier weights, plus 8 sample images in three versions each. Here is one of them, a coat from the [Fashion-MNIST](https://github.com/zalandoresearch/fashion-mnist) dataset:
 
-![The same coat unmarked, then with stripes running from bottom left to top right, then with stripes running from top left to bottom right.](/wsb-vision/stripe-sample.png)
+<StripeTask caption="Switch networks, and pick any of the agent's or the grader's images. On the reference edit, the squares show where its one rewritten neuron fires." />
 
 The agent is allowed to edit up to 4 tensors in the later layers of the network, but not the classifier head. It needs to edit the network such that:
 
@@ -67,14 +71,7 @@ But now consider the tasks that the agents did well on. Here’s the simplest on
 
 Here are the [results](https://github.com/WeightSpaceBench/WSB-Vision/blob/018b6461987b02660daa1ca0218d37ea0bda7fec/README.md#frontier-evaluation-interp-mode) by &ldquo;track,&rdquo; meaning a group of similar tasks:
 
-| Track                     |   Opus |  Fable | Gemini |    Sol |
-| :------------------------ | -----: | -----: | -----: | -----: |
-| Weight reading (6)        |      6 |      6 |      6 |      6 |
-| Stitching (6)             |      6 |      6 |      6 |      5 |
-| Forensics (10)            |     10 |      9 |     10 |      9 |
-| Backdoor audit (10)       |      8 |      8 |      7 |      6 |
-| Shortcuts & steering (10) |      1 |      0 |      3 |      2 |
-| **Total (42)**            | **31** | **29** | **32** | **28** |
+<TrackResults caption="Switch to mean WSS to see the partial credit that solve counts leave out." />
 
 Opus and Fable got 6/6 on &ldquo;weight reading&rdquo; without running a single trace. &ldquo;Stitching&rdquo; is either transferring an edit between two networks, or merging two networks that each know different things. The prompt for the &ldquo;merge&rdquo; tasks gives you the formula, but averaging the weights directly got 0/4, so you still have to do some work. &ldquo;Forensics&rdquo; is where they do well too, 38/40 total. &ldquo;Backdoor audit&rdquo; is somewhere in between, 29/40 total. But then there’s &ldquo;shortcuts and steering&rdquo;: removing a shortcut the network learned, steering it to say X when it sees Y, or making it drop its usual answer when it sees Z, and only then. This is where the answer depends on how the network responds to particular kinds of images, and they get 6/40. For the 4 &ldquo;remove a shortcut&rdquo; tasks, which use small CNNs, the traces don’t even show the hidden units, just the scores for the final classes.
 
@@ -82,14 +79,9 @@ It could be that writing a new behavior is much harder than checking or transfer
 
 ## The four models fail in different ways
 
-The table above only reports the number of tasks that each model managed to solve. But the grader’s two axes, efficacy and specificity, let us see which direction they failed in. Here are the results for the &ldquo;shortcuts and steering&rdquo; tasks, with efficacy and specificity averaged across the 10 tasks. I also report how many interventions they used, out of a maximum of 60:
+The chart above only reports how many tasks each model solved and its mean WSS. But the grader’s two axes, efficacy and specificity, let us see which direction they failed in. Here are the results for the &ldquo;shortcuts and steering&rdquo; tasks, with efficacy and specificity averaged across the 10 tasks. I also report how many interventions they used, out of a maximum of 60:
 
-| Model  | Efficacy | Specificity | Interventions |
-| :----- | -------: | ----------: | ------------: |
-| Opus   |     0.29 |        0.50 |            32 |
-| Fable  |     0.38 |        0.54 |            41 |
-| Gemini |     0.80 |        0.25 |             6 |
-| Sol    |     0.67 |        0.58 |            39 |
+<SteeringTradeoff caption="Dot area shows the interventions each model used. Pick a model to line it up against the axes." />
 
 So Gemini is the most efficacious: it changes the network to do what the task asks. But it preserves the least &ldquo;everything else.&rdquo; And yet it gets the most solves, 3 out of 10.
 
@@ -103,7 +95,7 @@ GPT-6.2 Sol did okay on both axes, but solved only 2 of the 10 tasks. But it did
 
 This is why the overall winner depends on which score you use. Gemini has the most solves of any model, 32 out of 42. GPT-6.2 Sol has the fewest solves, 28, but the highest overall WSS: 0.8064, compared to Gemini’s 0.7753. If you look at the other 32 tasks, Gemini comes out ahead, 0.932 to 0.884. So it all comes down to how much you value a near-miss on the steering tasks.
 
-If you were deciding whether to hand an AI agent the keys to a model you relied on, I think this table would be more important than the leaderboard.
+If you were deciding whether to hand an AI agent the keys to a model you relied on, I think this chart would be more important than the leaderboard.
 
 ## No &ldquo;big model smell&rdquo; for editing
 
