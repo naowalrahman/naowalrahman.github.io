@@ -80,7 +80,8 @@ The two files in `examples/` are complete posts to copy. They live outside `src/
     ├──  config/site.ts          # site name, descriptions, canonical URLs
     ├──  content.config.ts       # the blog collection and its frontmatter schema
     ├──  layouts/SiteLayout.astro  # the document: head, theme bootstrap, nav, footer
-    ├──  components/             # Navbar, HeroCurves, ProjectCard, icons, figures/
+    ├──  components/             # Navbar, HeroCurves, ProjectCard, Icon, figures/
+    ├──  icons/                  # custom SVGs for <Icon name="file-name">, when no Iconify set has one
     ├──  pages/                  # /, /projects/, /blog/, /blog/<slug>/, 404
     ├──  lib/posts.ts            # which posts exist, in what order
     ├──  integrations/seo.ts     # sitemap.xml + robots.txt from the emitted pages
@@ -91,4 +92,4 @@ The two files in `examples/` are complete posts to copy. They live outside `src/
 
 ## Credits
 
-Icons are inline SVG from [Font Awesome Free](https://fontawesome.com/license/free) (CC BY 4.0), the [bookshelf](https://game-icons.net/1x1/delapouite/bookshelf.html) icon by Delapouite from Game-icons.net (CC BY 3.0), and [Feather](https://feathericons.com) (MIT). Details are in `src/components/icons.ts`.
+Icons are inlined at build time by [astro-icon](https://github.com/natemoo-re/astro-icon) from the `@iconify-json/*` packages: [Font Awesome Free](https://fontawesome.com/license/free) (CC BY 4.0), the [bookshelf](https://game-icons.net/1x1/delapouite/bookshelf.html) icon by Delapouite from Game-icons.net (CC BY 3.0), [Feather](https://feathericons.com) (MIT), and [Simple Icons](https://simpleicons.org) (CC0; brand logos remain their owners' trademarks).

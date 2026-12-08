@@ -1,20 +1,20 @@
 ---
 import HeroCurves from "../components/HeroCurves.astro";
+import type { ComponentProps } from "astro/types";
 import Icon from "../components/Icon.astro";
-import type { IconName } from "../components/icons";
 import SiteLayout from "../layouts/SiteLayout.astro";
 
 interface ShelfSection {
     readonly id: string;
     readonly label: string;
-    readonly icon: IconName;
+    readonly icon: ComponentProps<typeof Icon>["name"];
 }
 
 /* The shelf's tabs come from this list; each entry needs a matching <section> below. */
 const SECTIONS = [
-    { id: "experience", label: "Experience", icon: "gears" },
-    { id: "fun", label: "Fun", icon: "gamepad" },
-    { id: "book-recs", label: "Book Recs", icon: "bookshelf" },
+    { id: "experience", label: "Experience", icon: "fa6-solid:gears" },
+    { id: "fun", label: "Fun", icon: "fa-solid:gamepad" },
+    { id: "book-recs", label: "Book Recs", icon: "game-icons:bookshelf" },
 ] as const satisfies readonly ShelfSection[];
 
 const [experience, fun, bookRecs] = SECTIONS;
@@ -33,7 +33,26 @@ const [experience, fun, bookRecs] = SECTIONS;
             </p>
             <div class="social-icons enter" style="--enter-delay: 0.15s">
                 <a href="https://github.com/naowalrahman" target="_blank" rel="noreferrer" aria-label="GitHub">
-                    <Icon name="github" />
+                    <Icon name="fa-brands:github" />
+                </a>
+                <a href="https://x.com/naowalrahman" target="_blank" rel="noreferrer" aria-label="X">
+                    <Icon name="fa6-brands:x-twitter" />
+                </a>
+                <a
+                    href="https://scholar.google.com/citations?user=4uXjzFAAAAAJ&hl=en"
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="Google Scholar"
+                >
+                    <Icon name="fa6-brands:google-scholar" />
+                </a>
+                <a
+                    href="https://www.alphaxiv.org/@naowal-azraf-rahman"
+                    target="_blank"
+                    rel="noreferrer"
+                    aria-label="alphaXiv"
+                >
+                    <Icon name="simple-icons:alphaxiv" />
                 </a>
                 <a
                     href="https://www.linkedin.com/in/naowalrahman"
@@ -41,10 +60,7 @@ const [experience, fun, bookRecs] = SECTIONS;
                     rel="noreferrer"
                     aria-label="LinkedIn"
                 >
-                    <Icon name="linkedin" />
-                </a>
-                <a href="https://youtube.com/@naowalrahman" target="_blank" rel="noreferrer" aria-label="YouTube">
-                    <Icon name="youtube" />
+                    <Icon name="fa-brands:linkedin" />
                 </a>
             </div>
         </header>

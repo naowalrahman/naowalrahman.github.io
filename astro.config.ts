@@ -1,6 +1,7 @@
 import { unified } from "@astrojs/markdown-remark";
 import mdx from "@astrojs/mdx";
 import { defineConfig } from "astro/config";
+import icon from "astro-icon";
 import rehypeHighlight from "rehype-highlight";
 import rehypeKatex from "rehype-katex";
 import rehypeMermaid from "rehype-mermaid";
@@ -62,5 +63,5 @@ export default defineConfig({
         }),
     },
     // .mdx posts inherit the markdown processor above.
-    integrations: [mdx(), seo()],
+    integrations: [mdx(), icon(), seo()],
 });

@@ -1,26 +1,11 @@
 ---
-import { ICONS, type IconName } from "./icons";
+import { Icon as IconifyIcon } from "astro-icon/components";
+import type { ComponentProps } from "astro/types";
 
-interface Props {
-    name: IconName;
-    class?: string;
-}
-
-const { name, class: className } = Astro.props;
-const icon = ICONS[name];
+/* Names are "<set>:<icon>" from the @iconify-json/* packages in package.json,
+   e.g. "fa6-brands:github"; browse them at https://icon-sets.iconify.design. */
+type Props = ComponentProps<typeof IconifyIcon>;
 ---
 
-<svg
-    class:list={["icon", className]}
-    viewBox={icon.viewBox}
-    width="1em"
-    height="1em"
-    fill={icon.stroked ? "none" : "currentColor"}
-    stroke={icon.stroked ? "currentColor" : "none"}
-    stroke-width={icon.stroked ? 2 : undefined}
-    stroke-linecap={icon.stroked ? "round" : undefined}
-    stroke-linejoin={icon.stroked ? "round" : undefined}
-    aria-hidden="true"
-    focusable="false"
-    set:html={icon.body}
-/>
+{/* A 1em square so wide glyphs line up with square ones; decorative, since every icon sits beside a label. */}
+<IconifyIcon size="1em" aria-hidden="true" {...Astro.props} />

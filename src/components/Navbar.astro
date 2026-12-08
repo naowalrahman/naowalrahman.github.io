@@ -41,8 +41,8 @@ function currentState(href: string): "page" | "location" | undefined {
             aria-expanded="false"
             data-menu-toggle
         >
-            <Icon name="menu" class="menu-icon-open" />
-            <Icon name="close" class="menu-icon-close" />
+            <Icon name="feather:menu" class="menu-icon-open" />
+            <Icon name="feather:x" class="menu-icon-close" />
         </button>
         <ul class="nav-links" id="site-nav-links">
             {LINKS.map(({ href, label }) => {
@@ -58,8 +58,8 @@ function currentState(href: string): "page" | "location" | undefined {
             <li class="theme-item">
                 <button type="button" class="nav-button theme-toggle" aria-pressed="false" data-theme-toggle>
                     <span class="visually-hidden">Dark theme</span>
-                    <Icon name="moon" class="theme-icon-moon" />
-                    <Icon name="sun" class="theme-icon-sun" />
+                    <Icon name="feather:moon" class="theme-icon-moon" />
+                    <Icon name="feather:sun" class="theme-icon-sun" />
                 </button>
             </li>
         </ul>

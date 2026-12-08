@@ -6,6 +6,6 @@
         },
         "types": ["node"]
     },
-    "include": [".astro/types.d.ts", "src/**/*", "astro.config.ts"],
+    "include": [".astro/types.d.ts", ".astro/icon.d.ts", "src/**/*", "astro.config.ts"],
     "exclude": ["dist", "node_modules"]
 }
