@@ -27,13 +27,16 @@
         "@iconify-json/simple-icons": "^1.2.106",
         "astro": "^7.4.14",
         "astro-icon": "^1.2.0",
-        "katex": "^0.16.47",
+        "katex": "^0.19.1",
         "playwright": "1.65.2",
         "rehype-highlight": "^7.0.2",
         "rehype-katex": "^7.0.1",
         "rehype-mermaid": "^3.0.0",
         "remark-math": "^6.0.0",
         "remark-remove-comments": "^1.1.1"
+    },
+    "overrides": {
+        "katex": "$katex"
     },
     "devDependencies": {
         "@astrojs/check": "^0.9.12",
