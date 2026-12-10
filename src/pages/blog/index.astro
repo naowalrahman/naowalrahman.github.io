@@ -7,11 +7,11 @@ import { listPosts } from "../../lib/posts";
 const posts = await listPosts();
 ---
 
-<SiteLayout title="Blog" description="Writing on machine learning, math, and software by Naowal Rahman.">
+<SiteLayout title="Blog" description="Writing by Naowal Rahman.">
     <div class="blog">
         <header class="blog-header enter">
             <h1 class="title">Blog</h1>
-            <p class="blog-subtitle">To share endeavors I find cool.</p>
+            <p class="blog-subtitle">Endeavors I find cool.</p>
         </header>
 
         {posts.length > 0 ? (
